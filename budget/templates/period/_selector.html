@@ -25,8 +25,10 @@
               hx-get="{% url 'budget-manager' %}" 
               hx-target="#manager-display" 
               hx-trigger="change" 
-              hx-push-url="true"
-              hx-vals='{"respond_to":"display"}'
+              hx-vals='{
+                "respond_to": "display",
+                "manager_view": "{{ manager_view }}"
+              }'
             >
               {% for s in schemes %}
                 <option value="{{ s.id }}" {% if s.id == scheme.id %}selected{% endif %}>
@@ -49,8 +51,10 @@
                 {% if prev_period %}
                   hx-get="{% url 'budget-manager' %}?scheme={{ scheme.id }}&period={{ prev_period.id }}"
                   hx-target="#manager-display" 
-                  hx-push-url="true" 
-                  hx-vals='{"respond_to":"display"}'
+                  hx-vals='{
+                    "respond_to": "display",
+                    "manager_view": "{{ manager_view }}"
+                  }'
                 {% else %} 
                   disabled 
                 {% endif %}>
@@ -66,8 +70,10 @@
                 hx-get="{% url 'budget-manager' %}" 
                 hx-target="#manager-display" 
                 hx-trigger="change" 
-                hx-push-url="true"
-                hx-vals='{"respond_to":"display"}' 
+                hx-vals='{
+                  "respond_to": "display",
+                  "manager_view": "{{ manager_view }}"
+                }'
                 hx-include="#selector-scheme"
               >
                 {% for p in periods %}
@@ -85,8 +91,10 @@
                 {% if next_period %}
                   hx-get="{% url 'budget-manager' %}?scheme={{ scheme.id }}&period={{ next_period.id }}"
                   hx-target="#manager-display" 
-                  hx-push-url="true" 
-                  hx-vals='{"respond_to":"display"}'
+                  hx-vals='{
+                    "respond_to": "display",
+                    "manager_view": "{{ manager_view }}"
+                  }'
                 {% else %} 
                   disabled 
                 {% endif %}>
@@ -109,8 +117,10 @@
               hx-get="{% url 'budget-manager' %}" 
               hx-target="#manager-display"
               hx-trigger="change" 
-              hx-push-url="true" 
-              hx-vals='{"respond_to":"display"}' 
+              hx-vals='{
+                "respond_to": "display",
+                "manager_view": "{{ manager_view }}"
+              }'
               hx-include="#selector-scheme"
             >
           </div>

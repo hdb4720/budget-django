@@ -72,9 +72,28 @@ class BudgetManagerView(View):
         # breakpoint()
         # # Sandbox
         # sandbox(context)
-
+        
         if respond_to == "display":
-            return render(request, "budget/manager/_display.html", context)
+            response = render(
+                request,
+                "budget/manager/_display.html",
+                context,
+            )
+            query_string = urlencode({
+                "scheme": selector["scheme"].id,
+                "period": selector["period"].id,
+                "selected_date": (
+                    selector["selected_date"].strftime("%Y-%m-%d")
+                    if selector["selected_date"]
+                    else ""
+                ),
+                "manager_view": manager_requests["manager_view"],
+            })
+            response["HX-Push-Url"] = (
+                f"{reverse('budget-manager')}?{query_string}"
+            )
+            return response
+            
         elif respond_to == "selector":
             return render(request, "period/_selector.html", context)
         elif respond_to == "table":

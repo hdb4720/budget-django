@@ -3,12 +3,23 @@
 def get_manager_requests(request):
     return {
         "respond_to": request.GET.get("respond_to", "full"),
+        "manager_view": get_manager_view(request),
         "selected": get_selected(request),
         "sorting": get_sorting(request),
         "filtering": get_filtering(request),
         "manager_modal": get_manager_modal(request),
         "other": get_manager_other(request),
-}
+    }
+
+def get_manager_view(request):
+    manager_view = request.GET.get(
+        "manager_view",
+        "budgets",
+    )
+    if manager_view not in ("budgets", "balance"):
+        manager_view = "budgets"
+
+    return manager_view
 
 def get_selected(request):
     return {
@@ -41,6 +52,7 @@ def get_manager_other(request):
     other = {}
     expected_keys = {
         "respond_to",
+        "manager_view",
         "scheme",
         "period",
         "selected_scheme",

@@ -1,0 +1,40 @@
+<div class="mb-3">
+  <div class="btn-group" role="group" aria-label="Manager view">
+    <button 
+      type="button"
+      class="btn {% if manager_view == 'budgets' %}btn-primary{% else %}btn-outline-primary{% endif %}"
+      hx-get="{% url 'budget-manager' %}" 
+      hx-target="#manager-display" 
+      hx-swap="outerHTML" 
+      hx-include="
+        #selector-scheme,
+        #selector-period,
+        #selector-selected-date
+      " 
+      hx-vals='{
+        "respond_to": "display",
+        "manager_view": "budgets"
+      }'
+    >
+      Budget Manager
+    </button>
+
+    <button type="button"
+      class="btn {% if manager_view == 'balance' %}btn-primary{% else %}btn-outline-primary{% endif %}"
+      hx-get="{% url 'budget-manager' %}" 
+      hx-target="#manager-display" 
+      hx-swap="outerHTML" 
+      hx-include="
+        #selector-scheme,
+        #selector-period,
+        #selector-selected-date
+      " 
+      hx-vals='{
+        "respond_to": "display",
+        "manager_view": "balance"
+      }'
+    >
+      Account Balance
+    </button>
+  </div>
+</div>
