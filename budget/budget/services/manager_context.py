@@ -34,7 +34,13 @@ from budget.budget.services.manager_presentation import (
     STATUS_PRESENTATION,
 )
 
-from budget.budget.services.budget_constants import ZERO
+from budget.budget.services.budget_constants import (
+    ZERO
+)
+
+from budget.budget.services.account_balance import (
+    build_account_balance,
+)
 
 VALUE_KEYS = {
     "category": lambda row: row.category.casefold(),
@@ -98,6 +104,7 @@ def get_manager_context(selected, sorting, filtering):
     period_histories = build_period_histories(summaries)
     actuals = build_actuals(period,transactions)
     budgets = build_budgets(period, periods)
+    account_balance = build_account_balance(budgets)
     phantoms = build_phantoms(budgets,transactions)
     details = build_details(period, budgets, phantoms)
     manager = build_manager(details, period, histories, period_histories, actuals)
@@ -119,6 +126,7 @@ def get_manager_context(selected, sorting, filtering):
         "period_histories": period_histories,
         "actuals": actuals,
         "budgets": budgets,
+        "account_balance": account_balance,
         "phantoms": phantoms,
         "details": details,
         "manager": manager,
@@ -359,8 +367,8 @@ def assign_analysis(row, period, histories, period_histories, actuals):
     assign_account(row)
     assign_type(row)
     assign_amount(row)
-    assign_due_date(row)
     assign_actual(row, period, actuals)
+    assign_due_date(row)
 
     assign_history(row, histories, period_histories)
     assign_status(row, period)
@@ -401,6 +409,8 @@ def assign_amount(row):
     row.amount = sum((detail.amount for detail in row.details),ZERO)
 
 def assign_actual(row, period, actuals):
+    if row.category_id == 144:
+        breakpoint()
     if row.period_id == period.id:
         row.actual = actuals.get(row.category_id) or ZERO
         row.difference = max(((row.amount - row.actual) * row.direction), ZERO)
@@ -420,8 +430,12 @@ def assign_due_date(row):
         row.due_date = None
         for detail in sorted_details:
             running_amount += detail.amount
+            if row.category_id == 144:
+                print(f'met: {met} running_amount: {running_amount} row.actual: {row.actual} row.direction: {row.direction}')
             if not met:
                 row.due_date = detail.due_date
+                if row.category_id == 144:
+                    print(f'row.due_date: {row.due_date}')
                 met = (row.actual or ZERO) * row.direction <= running_amount * row.direction
     
     return row

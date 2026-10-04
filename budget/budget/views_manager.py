@@ -20,7 +20,7 @@ from budget.period.period_selector import get_period_selector
 from budget.budget.services.manager_context import get_manager_context
 from budget.budget.services.manager_detail_row import get_detail_row
 from budget.budget.services.manager_requests import get_manager_requests
-from budget.budget.services.sandbox import sandbox
+from budget.budget.services.tools.sandbox import sandbox
 
 
 class BudgetManagerView(View):
@@ -71,7 +71,7 @@ class BudgetManagerView(View):
         }
         # breakpoint()
         # # Sandbox
-        # sandbox(context)
+        sandbox(context)
         
         if respond_to == "display":
             response = render(
