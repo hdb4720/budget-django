@@ -13,12 +13,21 @@
   <body>
     <div class="container">
       <!-- Django messages -->
-      <div class="messages">
-          {% if messages %}
-            {% for message in messages %}
-              <div class="{{ message.tags }}">{{ message }}</div>
-            {% endfor %}
-          {% endif %}
+      <div id="action-messages" class="messages">
+        {% for message in messages %}
+          <div
+            class="alert alert-{% if message.level_tag == 'error' %}danger{% else %}{{ message.level_tag }}{% endif %} alert-dismissible fade show"
+            role="status">
+            {{ message }}
+            <button 
+              type="button" 
+              class="btn-close" 
+              data-bs-dismiss="alert" 
+              aria-label="Close"
+            >
+            </button>
+          </div>
+        {% endfor %}
       </div>
       <!-- Page content -->
       {% block content %}
@@ -46,6 +55,15 @@
             document.querySelectorAll('[data-bs-toggle="tooltip"]')
           );
           tooltipTriggerList.forEach(el => new bootstrap.Tooltip(el));
+        });
+
+        document.addEventListener("show.bs.modal", function (event) {
+          if (event.target.id === "detailModal") {
+            const messages = document.getElementById("action-messages");
+            if (messages) {
+              messages.replaceChildren();
+            }
+          }
         });
       </script>
     {% endblock %}

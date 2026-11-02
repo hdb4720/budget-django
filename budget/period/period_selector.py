@@ -21,7 +21,7 @@ def get_period_selector(selected):
     
     if not selected_period:
         if not selected_date:
-            selected_date = timezone.now().date()
+            selected_date = timezone.localdate()
     else:
         period = periods.get(id=selected_period)
         selected_date = period.end_date

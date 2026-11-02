@@ -1,5 +1,9 @@
+from urllib.parse import urlsplit
+
+from django.contrib.admin.views.decorators import staff_member_required
 from django.shortcuts import render
 from django.http import JsonResponse
+from django.urls import reverse
 
 from budget.importer.forms import TransactionImportForm
 from budget.importer.layouts import LAYOUTS
@@ -7,8 +11,39 @@ from budget.importer.parser.transaction_parser import parse_excel
 from budget.importer.transform.import_engine import run_import
 
 
-def transaction_import_view(request):
+def get_manager_return_url(request):
+    manager_path = reverse("budget-manager")
+
     if request.method == "POST":
+        candidate = request.POST.get("next", "")
+    else:
+        candidate = request.GET.get("next", "")
+
+    try:
+        parts = urlsplit(candidate)
+    except ValueError:
+        return manager_path
+
+    # Accept only a local return to Budget Manager.
+    if (
+        parts.scheme
+        or parts.netloc
+        or parts.path != manager_path
+        or parts.fragment
+        or "\\" in candidate
+        or any(ord(character) < 32 for character in candidate)
+    ):
+        return manager_path
+
+    return candidate
+
+
+@staff_member_required(login_url="admin:login")
+def transaction_import_view(request):
+    manager_return_url = get_manager_return_url(request)
+
+    if request.method == "POST":
+
         form = TransactionImportForm(request.POST, request.FILES)
 
         if form.is_valid():
@@ -83,7 +118,8 @@ def transaction_import_view(request):
                     "insert_headers": insert_headers,
                     "insert_fields": insert_fields,
                     "delete_headers": delete_headers,
-                    "delete_fields": delete_fields,                    
+                    "delete_fields": delete_fields,
+                    "manager_return_url": manager_return_url,
                 },
             )
 
@@ -93,5 +129,9 @@ def transaction_import_view(request):
     return render(
         request,
         "importer/import_form.html",
-        {"form": form, "title": "Import Transactions"},
+        {
+            "form": form,
+            "title": "Import Transactions",
+            "manager_return_url": manager_return_url,
+        },
     )

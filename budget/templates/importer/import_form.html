@@ -6,6 +6,12 @@
 <form method="post" enctype="multipart/form-data">
     {% csrf_token %}
 
+    <input 
+      type="hidden" 
+      name="next" 
+      value="{{ manager_return_url }}"
+    >
+
     <div>
         {{ form.file.label_tag }}<br>
         {{ form.file }}
@@ -33,7 +39,27 @@
     </div>
 
     <div style="margin-top: 1.5em;">
-        <button type="submit">Run Import</button>
+
+      <div 
+        class="d-flex gap-2" 
+        style="margin-top: 1.5em;"
+        >
+        
+        <button 
+          type="submit" 
+          class="btn btn-primary"
+          >
+          Run Import
+        </button>
+
+        <a 
+          href="{{ manager_return_url }}" 
+          class="btn btn-secondary" 
+          hx-boost="false"
+          >
+          Cancel
+        </a>
+      </div>
     </div>
 </form>
 {% endblock %}

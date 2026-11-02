@@ -1,6 +1,6 @@
 <!-- Budget Table -->
 <div id="manager-table" class="container-fluid mt-4 px-3">
-  <div class="table-responsive">
+  <div class="table-responsive manager-table-wrapper">
     <table class="table table-hover table-sm align-middle"
           style="min-width: 1200px; table-layout: fixed; font-variant-numeric: tabular-nums;">
       <colgroup>
@@ -14,7 +14,7 @@
         <col style="width: 7%">
         <col style="width: 6%">
       </colgroup>
-      <thead class="table-light sticky-top text-nowrap">
+      <thead class="table-light manager-column-headings text-nowrap">
         <tr>
           <th scope="col">
             <button 
@@ -29,6 +29,7 @@
                 "sort_direction": "{% if sorting.sort_field == 'category' and sorting.sort_direction == 'asc' %}desc{% else %}asc{% endif %}"
               }'              
               hx-include="#selector-scheme, #selector-period, #selector-selected_date" 
+            >
               Category
               {% if sorting.sort_field == "category" %}
                 {% if sorting.sort_direction == "asc" %}

@@ -12,7 +12,6 @@ from .models import (
     Budget,
     PeriodScheme,
     Period,
-    ImporterEntry,
 )
 
 # -----------------------------
@@ -102,11 +101,4 @@ class PeriodSchemeAdmin(admin.ModelAdmin):
         super().save_model(request, obj, form, change)
         if not change:
             create_periods_for_scheme(obj)
-
-
-@admin.register(ImporterEntry)
-class ImporterAdmin(admin.ModelAdmin):
-    def changelist_view(self, request, extra_context=None):
-        return HttpResponseRedirect(reverse("transaction_import"))
-
 

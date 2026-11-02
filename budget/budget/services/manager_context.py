@@ -3,7 +3,9 @@
 from collections import defaultdict
 from datetime import date
 from decimal import Decimal
+import re
 
+from django.db.models import F
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
@@ -39,7 +41,7 @@ from budget.budget.services.budget_constants import (
 )
 
 from budget.budget.services.account_balance import (
-    build_account_balance,
+    build_balances,
 )
 
 VALUE_KEYS = {
@@ -91,6 +93,93 @@ SORT_RULES = {
     ),
 }
 
+def filter_details(details, period, filtering, actuals):
+    category_match = filtering.get("category_match", "").strip()
+
+    category_pattern = None
+    if category_match:
+        # Treat everything literally except % (any characters)
+        # and _ (one character), following SQL LIKE conventions.
+        expression = "".join(
+            ".*" if character == "%"
+            else "." if character == "_"
+            else re.escape(character)
+            for character in category_match
+        )
+        category_pattern = re.compile(
+            expression,
+            flags=re.IGNORECASE | re.DOTALL,
+        )
+
+    selected_types = set(filtering.get("types", ["P", "T"]))
+
+    selected_accounts = filtering.get("account_ids")
+    if selected_accounts is not None:
+        selected_accounts = {
+            str(account_id)
+            for account_id in selected_accounts
+        }
+
+    include_future = filtering.get("include_future", True)
+
+    phantom_mode = filtering.get("phantoms", "all")
+
+    active_categories = {
+        actual["category_id"]
+        for actual in actuals
+    }
+
+    filtered = {}
+
+    for key, group in details.items():
+        matching_details = []
+
+        for detail in group:
+            if detail.budget_id in (None, 0):
+                if phantom_mode == "none":
+                    continue
+
+                if (
+                    phantom_mode == "active"
+                    and detail.category_id not in active_categories
+                ):
+                    continue
+
+            if (
+                category_pattern is not None
+                and category_pattern.fullmatch(detail.category or "") is None
+            ):
+                continue
+
+            if detail.type not in selected_types:
+                continue
+
+            account_key = (
+                str(detail.account_id)
+                if detail.account_id is not None
+                else "unassigned"
+            )
+
+            if (
+                selected_accounts is not None
+                and account_key not in selected_accounts
+            ):
+                continue
+
+            if (
+                not include_future
+                and detail.due_date is not None
+                and detail.due_date > period.end_date
+            ):
+                continue
+
+            matching_details.append(detail)
+
+        if matching_details:
+            filtered[key] = matching_details
+
+    return filtered
+
 def get_manager_context(selected, sorting, filtering):
     scheme = selected["scheme"]
     period = selected["period"]
@@ -99,18 +188,77 @@ def get_manager_context(selected, sorting, filtering):
     accounts = build_accounts()
     categories = build_categories()
     transactions = build_transactions(period.end_date)
-    summaries = build_summaries(scheme, transactions)
+    summaries = build_summaries(scheme)
     histories = build_histories(period, transactions)
     period_histories = build_period_histories(summaries)
     actuals = build_actuals(period,transactions)
     budgets = build_budgets(period, periods)
-    account_balance = build_account_balance(budgets)
     phantoms = build_phantoms(budgets,transactions)
-    details = build_details(period, budgets, phantoms)
-    manager = build_manager(details, period, histories, period_histories, actuals)
+
+    details = build_details(period, budgets, phantoms, actuals)
+
+    details = filter_details(
+        details,
+        period,
+        filtering,
+        actuals,
+    )
+
+    balances = build_balances(
+        accounts,
+        transactions,
+        details,
+    )
     
+    if not filtering.get("include_closed_dates", False):
+        for account_group in balances:
+            account_group["due_dates"] = [
+                date_group
+                for date_group in account_group["due_dates"]
+                if any(
+                    budget["difference"] != ZERO
+                    for type_group in date_group["types"]
+                    for budget in type_group["budgets"]
+                )
+            ]
+            
+    # Hide completed dates only after all balances are calculated.
+
+    if filtering.get("accounts_with_budgets_only", True):
+        balances = [
+            group
+            for group in balances
+            if group["due_dates"]
+        ]
+
+    # Balance building seeds every account. Hide deselected account cards
+    # after calculating balances from the complete transaction history.
+    selected_accounts = filtering.get("account_ids")
+    if selected_accounts is not None:
+        selected_accounts = {
+            str(account_id)
+            for account_id in selected_accounts
+        }
+
+        balances = [
+            group
+            for group in balances
+            if (
+                str(group["account_id"])
+                if group["account_id"] is not None
+                else "unassigned"
+            ) in selected_accounts
+        ]
+
+    manager = build_manager(
+        details,
+        period,
+        histories,
+        period_histories,
+        actuals,
+    )
+
     filter_options = build_filter_options(manager)
-    manager = manager_filter(manager, filtering)
     manager = manager_sort(manager, sorting)
     
     return {
@@ -126,7 +274,7 @@ def get_manager_context(selected, sorting, filtering):
         "period_histories": period_histories,
         "actuals": actuals,
         "budgets": budgets,
-        "account_balance": account_balance,
+        "balances": balances,
         "phantoms": phantoms,
         "details": details,
         "manager": manager,
@@ -139,15 +287,11 @@ def build_categories():
     return Category.objects.order_by("full_path")
     
 def build_transactions(thru_date):
-    transactions = Transaction.objects.exclude(
-            category__full_path__startswith="["
-        ).filter(
-        trn_date__lte=thru_date,
-    ).select_related("category", "account")
+    return (
+        Transaction.objects.select_related("category", "account")
+    )
 
-    return transactions
-
-def build_summaries(scheme, transactions):
+def build_summaries(scheme):
     summaries = (
         PeriodSummary.objects
         .exclude(full_path__startswith="[")
@@ -171,6 +315,7 @@ def build_histories(period, transactions):
             avg_amount=Avg("amount"),
             last_date=Max("trn_date"),
         )
+        .filter(trn_date__lte=period.end_date)
         .order_by("category_id")
     )
     
@@ -184,6 +329,8 @@ def build_histories(period, transactions):
         "trn_date"
     ).annotate (
         amount=Sum("amount")
+    ).filter(
+        trn_date__lte=period.end_date
     ).order_by (
         "category_id",
         "trn_date"
@@ -246,22 +393,32 @@ def build_period_histories(summaries):
 
 def build_actuals(period, transactions):
     actuals = (
-        transactions.filter(
+        transactions
+        .filter(
             trn_date__gte=period.start_date,
             trn_date__lte=period.end_date,
         )
-        .values("category_id")
-        .annotate(
-            actual = Sum("amount")
+        .values(
+            "account_id",
+            "category_id",
+            "trn_date",
+            "seq",
+            "id",
+            "amount",
+        )
+        .order_by(
+            "account_id",
+            "category_id",
+            "trn_date",
+            "seq",
+            "id",
         )
     )
 
-    actuals = { 
-        row["category_id"]: row["actual"] 
-        for row in actuals 
-    }
+    for actual in actuals:
+        actual["allocated"] = ZERO
 
-    return actuals
+    return list(actuals)
 
 def build_budgets(period, periods):
     today = timezone.localdate()
@@ -303,7 +460,7 @@ def build_phantoms(budgets, transactions):
 
     return phantoms
 
-def build_details(period, budgets, phantoms):
+def build_details(period, budgets, phantoms, actuals):
     details = defaultdict(list)
     for budget in budgets:
         detail = BudgetManagerDetailRow()
@@ -317,6 +474,9 @@ def build_details(period, budgets, phantoms):
         detail.type = budget.type
         detail.due_date = budget.due_date
         detail.amount = budget.amount
+        
+        detail.actual = ZERO
+        detail.difference = detail.amount - detail.actual
 
         detail.notes = budget.notes
 
@@ -324,8 +484,38 @@ def build_details(period, budgets, phantoms):
         if budget.account_id:
             detail.account = budget.account.short_name
 
+        if period.start_date <= detail.due_date <= period.end_date:
+            category_actuals = [
+                actual
+                for actual in actuals
+                if actual["category_id"] == detail.category_id
+            ]        
+            category_actuals.sort(
+                key=lambda actual: (
+                    actual["trn_date"],
+                    actual["amount"],
+                    actual["seq"],
+                    actual["id"]
+                )
+            )
+            for actual in category_actuals:
+                open_detail = detail.amount - detail.actual
+                open_actual = actual["amount"] - actual["allocated"]
+                if open_detail * detail.direction >= open_actual * detail.direction:
+                    detail.actual += open_actual
+                    actual["allocated"] += open_actual
+                else:
+                    detail.actual += open_detail
+                    actual["allocated"] += open_detail
+                detail.difference = detail.amount - detail.actual
+
         details[detail.key].append(detail)
-    
+
+    phantom_actuals = defaultdict(lambda: ZERO)
+
+    for actual in actuals:
+        phantom_actuals[actual["category_id"]] += actual["amount"]
+
     for category in phantoms:
         detail = BudgetManagerDetailRow()
 
@@ -338,11 +528,13 @@ def build_details(period, budgets, phantoms):
         detail.type = "T"
         detail.due_date = None
         detail.amount = ZERO
+        detail.actual = phantom_actuals[category.id]
+        detail.difference = detail.amount - detail.actual
 
         detail.category = category.full_path
 
         details[detail.key].append(detail)
-        
+
     return details
 
 def build_manager(details, period, histories, period_histories, actuals):
@@ -354,25 +546,27 @@ def build_manager(details, period, histories, period_histories, actuals):
         row.period_id = period_id
         row.category_id = category_id
         row.details = group
+        
+        row.due_date = None
+        row.amount = ZERO
+        row.actual = ZERO
+        row.difference = ZERO
 
-        assign_analysis(row, period, histories, period_histories, actuals)
+        assign_category(row)
+        assign_account(row)
+        assign_type(row)
+        assign_detail(row)
+
+        assign_history(row, histories, period_histories)
+        assign_status(row, period)
+        assign_presentation(row)
         
         manager.append(row)
 
     return manager    
 
-def assign_analysis(row, period, histories, period_histories, actuals):
+def assign_category(row):
     row.category = row.details[0].category
-
-    assign_account(row)
-    assign_type(row)
-    assign_amount(row)
-    assign_actual(row, period, actuals)
-    assign_due_date(row)
-
-    assign_history(row, histories, period_histories)
-    assign_status(row, period)
-    assign_presentation(row)
 
 def assign_account(row):
     if row.budget_count == 1:
@@ -405,40 +599,13 @@ def assign_type(row):
         else:
             row.type = "Mixed"
 
-def assign_amount(row):
-    row.amount = sum((detail.amount for detail in row.details),ZERO)
-
-def assign_actual(row, period, actuals):
-    if row.category_id == 144:
-        breakpoint()
-    if row.period_id == period.id:
-        row.actual = actuals.get(row.category_id) or ZERO
-        row.difference = max(((row.amount - row.actual) * row.direction), ZERO)
-    else:
-        row.actual = ZERO
-        row.difference = ZERO
-
-def assign_due_date(row):
-    sorted_details = sorted(
-        row.details,
-        key=lambda detail: (detail.due_date, detail.budget_id),
-    )
-
-    if not row.is_phantom:
-        met = False
-        running_amount = ZERO
-        row.due_date = None
-        for detail in sorted_details:
-            running_amount += detail.amount
-            if row.category_id == 144:
-                print(f'met: {met} running_amount: {running_amount} row.actual: {row.actual} row.direction: {row.direction}')
-            if not met:
-                row.due_date = detail.due_date
-                if row.category_id == 144:
-                    print(f'row.due_date: {row.due_date}')
-                met = (row.actual or ZERO) * row.direction <= running_amount * row.direction
-    
-    return row
+def assign_detail(row):
+    for detail in row.details:
+        if row.difference == ZERO:
+            row.due_date = detail.due_date
+            row.actual += detail.actual
+        row.amount += detail.amount
+        row.difference += detail.difference
 
 def assign_status(row, period):
     # Status        Definition

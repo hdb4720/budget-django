@@ -1,4 +1,7 @@
-from django.urls import path, include
+from django.urls import (
+    path, 
+    include,
+)
 
 from budget.budget.views_manager import BudgetManagerView
 

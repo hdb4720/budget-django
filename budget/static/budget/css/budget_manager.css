@@ -163,7 +163,66 @@
     outline-offset: -2px;
 }
 
+.manager-controls {
+    position: sticky;
+    top: 0;
+    z-index: 1020;
+    background-color: var(--bs-body-bg, #fff);
+    padding-top: 0.5rem;
+    padding-bottom: 0.25rem;
+    border-bottom: 1px solid #dee2e6;
+}
 
+/* Remove extra spacing inside the pinned controls. */
+.manager-controls #period-selector {
+    margin-top: 0 !important;
+}
+
+.manager-controls> :last-child {
+    margin-bottom: 0 !important;
+}
+
+/* Allow headings to follow the page's vertical scrolling. */
+#manager-container .manager-table-wrapper {
+    overflow: visible;
+}
+
+#manager-container {
+    --manager-controls-height: 0px;
+}
+
+/* Keep column headings below the selector and tabs. */
+#manager-container .manager-column-headings {
+    position: sticky;
+    top: var(--manager-controls-height);
+    z-index: 1010;
+}
+
+/* Give the headings an opaque background. */
+#manager-container .manager-column-headings>tr>th {
+    background-color: var(--bs-tertiary-bg, #f8f9fa);
+}
+
+#manager-container.selector-not-sticky .manager-controls {
+    position: relative;
+    isolation: isolate;
+}
+
+#manager-container.headings-not-sticky .manager-column-headings {
+    position: static;
+}
+
+/* Extend the pinned controls' background over wide table content. */
+.manager-controls::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-color: var(--bs-body-bg, #fff);
+    box-shadow: 0 0 0 100vmax var(--bs-body-bg, #fff);
+    clip-path: inset(0 -100vmax);
+}
 
 
 

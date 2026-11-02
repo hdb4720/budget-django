@@ -1,5 +1,10 @@
 {% load template_extras %}
-<tr class="status-{{ item.css_class }} manager-status-row border-bottom">
+
+<tr 
+  id="manager-row-{{ item.period_id }}-{{ item.category_id }}" 
+  data-budget-ids="{{ item.budget_ids|join:',' }}"
+  class="status-{{ item.css_class }} manager-status-row border-bottom"
+>
   <!-- Category (with optional indentation) -->
   <td class="category-cell">
     <span title="{{ item.category }}">  
@@ -52,9 +57,11 @@
         "manager_period_id": "{{ item.period_id }}",
         "manager_category_id": "{{ item.category_id }}"
       }' 
-      hx-include="#selector-scheme, #selector-period, #selector-selected_date" 
+
+      hx-include="#selector-scheme, #selector-period, #selector-selected-date"
       data-bs-toggle="modal"
       data-bs-target="#detailModal"
+      data-manager-detail
     >
       Detail
     </button>

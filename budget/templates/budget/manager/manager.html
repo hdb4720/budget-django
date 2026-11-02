@@ -1,10 +1,20 @@
 {% extends "base.html" %}
 {% load static %}
 {% block content %}
-<div id="manager-container" class="container mt-4">
+
+<div 
+  id="manager-container"
+  class="container mt-4{% if not filtering.sticky_selector %} selector-not-sticky{% endif %}{% if not filtering.sticky_headings %} headings-not-sticky{% endif %}"
+  >
   {% include "budget/manager/_display.html" %}
 </div>
-<div class="modal fade" id="detailModal" tabindex="-1" aria-labelledby="detailModalLabel" aria-hidden="true">
+<div 
+  class="modal fade" 
+  id="detailModal" 
+  tabindex="-1" 
+  aria-labelledby="detailModalLabel" 
+  aria-hidden="true"
+  >
   <div class="modal-dialog modal-lg">
     <div id="detail-modal-content" class="modal-content">
       <!-- HTMX will insert the detail display here. -->
@@ -16,4 +26,198 @@
 {%block styles %}
   {{ block.super }}
   <link rel="stylesheet" href="{% static 'budget/css/budget_manager.css' %}">
+{% endblock %}
+
+
+{% block scripts %}
+{{ block.super }}
+<script>
+  (() => {
+    const instanceKey = "budget-manager-instance";
+    let managerInstance = sessionStorage.getItem(instanceKey);
+
+    if (!managerInstance) {
+      managerInstance = crypto.randomUUID();
+      sessionStorage.setItem(instanceKey, managerInstance);
+    }
+
+    // Include the identifier on full-page requests.
+    const managerUrl = new URL(window.location.href);
+
+    if (managerUrl.searchParams.get("manager_instance") !== managerInstance) {
+      managerUrl.searchParams.set("manager_instance", managerInstance);
+      window.location.replace(managerUrl.toString());
+      return;
+    }
+
+    // Include it on HTMX requests, including modal submissions.
+    document.addEventListener("htmx:configRequest", function (event) {
+      if (!document.getElementById("manager-container")) return;
+
+      event.detail.headers["X-Manager-Instance"] = managerInstance;
+    });
+
+    const storageKey = "budget-manager-return";
+
+    let controlsObserver = null;
+
+    function measureManagerControls() {
+      const container = document.getElementById("manager-container");
+      const controls = document.getElementById("manager-controls");
+      if (!container) return;
+
+      const height =
+        controls &&
+          !container.classList.contains("selector-not-sticky")
+          ? controls.getBoundingClientRect().height
+          : 0;
+
+      container.style.setProperty(
+        "--manager-controls-height",
+        `${height}px`
+      );
+    }
+
+    function observeManagerControls() {
+      if (controlsObserver) controlsObserver.disconnect();
+
+      const controls = document.getElementById("manager-controls");
+      if (controls) {
+        controlsObserver = new ResizeObserver(measureManagerControls);
+        controlsObserver.observe(controls);
+      }
+
+      measureManagerControls();
+    }
+
+    observeManagerControls();
+
+    document.addEventListener("htmx:afterSettle", observeManagerControls);
+    window.addEventListener("resize", measureManagerControls);
+
+
+    // Remember the row before Bootstrap opens the modal.
+    // Delegation also works after HTMX replaces the table.
+    document.addEventListener("click", function (event) {
+      const button = event.target.closest("[data-manager-detail]");
+      if (!button) return;
+
+      const row = button.closest(".manager-status-row");
+      if (!row) return;
+
+      const rows = Array.from(
+        document.querySelectorAll(".manager-status-row[id]")
+      );
+      const index = rows.indexOf(row);
+
+      const state = {
+        rowId: row.id,
+        previousIds: rows.slice(0, index).reverse().map(r => r.id),
+        nextIds: rows.slice(index + 1).map(r => r.id),
+        offset: row.getBoundingClientRect().top,
+        scrollY: window.scrollY
+      };
+
+      try {
+        sessionStorage.setItem(storageKey, JSON.stringify(state));
+      } catch (error) {
+        console.warn("Could not remember manager position.", error);
+      }
+    }, true);
+
+    function restoreManagerRow() {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get("restore_row") !== "1") return;
+
+      const savedBudgetId = url.searchParams.get("saved_budget_id");
+      let state = null;
+
+      try {
+        state = JSON.parse(sessionStorage.getItem(storageKey));
+        sessionStorage.removeItem(storageKey);
+      } catch (error) {
+        console.warn("Could not read manager position.", error);
+      }
+
+      const rows = Array.from(
+        document.querySelectorAll(".manager-status-row[id]")
+      );
+
+      let target = null;
+
+      // Create/Update: locate the saved budget in its new group.
+      if (savedBudgetId) {
+        target = rows.find(row =>
+          (row.dataset.budgetIds || "")
+            .split(",")
+            .includes(savedBudgetId)
+        );
+      }
+
+      // Delete, or a saved budget outside the displayed scope:
+      // original group, nearest predecessor, nearest successor.
+      if (!target && state) {
+        const candidates = [
+          state.rowId,
+          ...state.previousIds,
+          ...state.nextIds
+        ];
+
+        for (const id of candidates) {
+          target = document.getElementById(id);
+          if (target) break;
+        }
+      }
+
+      requestAnimationFrame(() => {
+        if (target) {
+          measureManagerControls();
+
+          const container = document.getElementById("manager-container");
+
+          const controlsHeight = parseFloat(
+            getComputedStyle(container)
+              .getPropertyValue("--manager-controls-height")
+          ) || 0;
+
+          const headings = target.closest("table")
+            ?.querySelector(".manager-column-headings");
+
+          const headingsHeight =
+            headings &&
+              !container.classList.contains("headings-not-sticky")
+              ? headings.getBoundingClientRect().height
+              : 0;
+
+          const minimumOffset = controlsHeight + headingsHeight + 12;
+
+          const offset = Math.max(
+            state ? state.offset : minimumOffset,
+            minimumOffset
+          );
+          window.scrollBy(
+            0,
+            target.getBoundingClientRect().top - offset
+          );
+
+          const button = target.querySelector("[data-manager-detail]");
+          if (button) button.focus({ preventScroll: true });
+        } else if (state) {
+          window.scrollTo(0, state.scrollY);
+        }
+
+        // Consume the return instruction so refresh does not repeat it.
+        url.searchParams.delete("restore_row");
+        url.searchParams.delete("saved_budget_id");
+        history.replaceState(history.state, "", url);
+      });
+    }
+
+    if (document.readyState === "complete") {
+      restoreManagerRow();
+    } else {
+      window.addEventListener("load", restoreManagerRow, { once: true });
+    }
+  })();
+</script>
 {% endblock %}

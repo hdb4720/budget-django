@@ -19,7 +19,8 @@
       Budget Manager
     </button>
 
-    <button type="button"
+    <button 
+      type="button"
       class="btn {% if manager_view == 'balance' %}btn-primary{% else %}btn-outline-primary{% endif %}"
       hx-get="{% url 'budget-manager' %}" 
       hx-target="#manager-display" 
@@ -36,5 +37,27 @@
     >
       Account Balance
     </button>
+
+    <button 
+      type="button" 
+      class="btn btn-outline-secondary ms-2" 
+      hx-get="{% url 'budget-manager' %}"
+      hx-target="#detail-modal-content" 
+      hx-swap="innerHTML"
+      hx-include="#selector-scheme, #selector-period, #selector-selected-date" 
+      hx-vals='{"respond_to": "settings"}'
+      data-bs-toggle="modal" 
+      data-bs-target="#detailModal"
+    >
+      Settings
+    </button>
+    
+    <a 
+      class="btn btn-outline-secondary ms-2" 
+      href="{{ importer_url }}" 
+      hx-boost="false"
+      >
+      Run Importer
+    </a>
   </div>
 </div>

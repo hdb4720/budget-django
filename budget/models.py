@@ -98,19 +98,28 @@ class Transaction(models.Model):
         return f"{self.trn_date} - {self.description} - {self.category} - {self.amount}"
 
     @property
-    def txn_type(self):
+    def trn_type(self):
         """
-        Derived field:
-        - NORMAL if category is not an account
-        - TRANSFER if category matches an account name or short_name
+        Return TRANSFER when the category path is enclosed
+        in square brackets which denotes a TRANSFER; otherwise return NORMAL.
         """
-        from .models import Account
-        account_names = list(Account.objects.values_list('name', flat=True))
-        short_names = list(Account.objects.values_list('short_name', flat=True))
-        if self.category in account_names or self.category in short_names:
+        if (
+            self.category_id is not None
+            and self.category.full_path.startswith("[")
+            and self.category.full_path.endswith("]")
+        ):
             return "TRANSFER"
-        return "NORMAL"
 
+        return "NORMAL"
+    
+    @property
+    def is_transfer(self):
+        """
+        Return True if the transaction is a TRANSFER; otherwise return False.
+        """
+        return self.trn_type == "TRANSFER"
+    
+    
 
 class Budget(models.Model):
 

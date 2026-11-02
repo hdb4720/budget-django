@@ -10,7 +10,7 @@ class BudgetManagerDetailRow:
         self.type = "T"
         self.due_date = None
         self.amount = ZERO
-
+        
         self.notes = None
 
         self.category = None
@@ -24,6 +24,9 @@ class BudgetManagerDetailRow:
     def is_phantom(self):
         return self.budget_id is None
 
+    @property
+    def direction(self):
+        return 1 if self.amount >= ZERO else -1
 
 class BudgetManagerRow:
     def __init__(self):

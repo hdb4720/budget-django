@@ -1,126 +1,170 @@
-<div>
-  <div class="d-flex justify-content-between align-items-center mb-3">
-    <div>
-      <h5 class="mb-1">
-        Account Balance
-      </h5>
-      <div class="text-muted small">
-        Beginning {{ period.start_date }}
+<div 
+  id="account-balances"
+  >
+  <div 
+    class="d-flex align-items-center gap-2 mb-2"
+    >
+    <h5 
+      class="mb-0 me-auto"
+      >
+      Account Balances
+    </h5>
+
+    <button 
+      type="button" 
+      class="btn btn-sm btn-outline-secondary" 
+      onclick="
+        document.querySelectorAll('#account-balances .collapse')
+          .forEach(element => {
+            bootstrap.Collapse.getOrCreateInstance(
+              element, { toggle: false }
+            ).show();
+          });
+      "
+      >
+      Expand All
+    </button>
+
+    <button 
+      type="button" 
+      class="btn btn-sm btn-outline-secondary" 
+      onclick="
+        Array.from(
+          document.querySelectorAll('#account-balances .collapse')
+        ).reverse().forEach(element => {
+          bootstrap.Collapse.getOrCreateInstance(
+            element, { toggle: false }
+          ).hide();
+        });
+      "
+      >
+      Collapse All
+    </button>
+  </div>
+  <p class="text-muted small">
+    Budget dates beginning {{ period.start_date }}.
+    Projections apply remaining Difference to today's imported balance.
+  </p>
+
+  {% for account_group in balances %}
+  <div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <button 
+        type="button" 
+        class="btn btn-link text-start text-decoration-none p-0" 
+        data-bs-toggle="collapse"
+        data-bs-target="#balance-card-{{ account_group.key }}" 
+        aria-expanded="false">
+        <strong>{{ account_group.account }}</strong>
+        <span class="text-muted ms-2">
+          {{ account_group.budget_count }} budgets
+        </span>
+      </button>
+
+      <div>
+        Final projected:
+        {% if account_group.running_balance != None %}
+        <strong class="{% if account_group.running_balance < 0 %}text-danger{% endif %}">
+          {{ account_group.running_balance|floatformat:"2g" }}
+        </strong>
+        {% else %}
+        <span class="text-muted">Not assigned</span>
+        {% endif %}
+      </div>
+    </div>
+
+    <div id="balance-card-{{ account_group.key }}" class="collapse">
+      <div class="card-body">
+        <p>
+          {% if account_group.current_balance != None %}
+          Imported balance through {{ account_group.balance_as_of }}:
+          <strong class="{% if account_group.current_balance < 0 %}text-danger{% endif %}">
+            {{ account_group.current_balance|floatformat:"2g" }}
+          </strong>
+          {% else %}
+          Assign these budgets to accounts to assess their funding.
+          {% endif %}
+        </p>
+        <div class="table-responsive manager-table-wrapper">
+          <table class="table table-sm align-middle">
+            <thead class="table-light manager-column-headings">
+              <tr>
+                <th>Date / Type / Budget</th>
+                <th class="text-end">Amount</th>
+                <th class="text-end">Actual</th>
+                <th class="text-end">Difference</th>
+                <th class="text-end">Running Difference</th>
+                <th class="text-end">Running Balance</th>
+              </tr>
+            </thead>
+
+            {% for date_group in account_group.due_dates %}
+              <tbody>
+                <tr class="table-secondary">
+                  <th>
+                    <button type="button" class="btn btn-link text-decoration-none p-0" data-bs-toggle="collapse"
+                      data-bs-target="#dates-{{ account_group.key }}-{{ forloop.counter }}" aria-expanded="false">
+                      {{ date_group.due_date|default_if_none:"No due date" }}
+                      ({{ date_group.budget_count }})
+                    </button>
+                  </th>
+                  <td class="text-end">{{ date_group.amount|floatformat:"2g" }}</td>
+                  <td class="text-end">{{ date_group.actual|floatformat:"2g" }}</td>
+                  <td class="text-end">{{ date_group.difference|floatformat:"2g" }}</td>
+                  <td class="text-end">{{ date_group.running_total|floatformat:"2g" }}</td>
+                  <td class="text-end fw-bold {% if date_group.running_balance < 0 %}text-danger{% endif %}">
+                    {{ date_group.running_balance|floatformat:"2g"|default:"—" }}
+                  </td>
+                </tr>
+              </tbody>
+
+              <tbody id="dates-{{ account_group.key }}-{{ forloop.counter }}" class="collapse">
+                {% for type_group in date_group.types %}
+                  <tr class="table-light">
+                    <th class="ps-3">{{ type_group.type_label }} subtotal</th>
+                    <td class="text-end">{{ type_group.amount|floatformat:"2g" }}</td>
+                    <td class="text-end">{{ type_group.actual|floatformat:"2g" }}</td>
+                    <td class="text-end">{{ type_group.difference|floatformat:"2g" }}</td>
+                    <td class="text-end">{{ type_group.running_total|floatformat:"2g" }}</td>
+                    <td class="text-end {% if type_group.running_balance < 0 %}text-danger fw-bold{% endif %}">
+                      {{ type_group.running_balance|floatformat:"2g"|default:"—" }}
+                    </td>
+                  </tr>
+
+                  {% for budget in type_group.budgets %}
+                    <tr>
+                      <td class="ps-4">
+                        {{ budget.budget_id }}: {{ budget.category }}
+                        {% if budget.notes %}
+                        <div class="small text-muted">{{ budget.notes }}</div>
+                        {% endif %}
+                      </td>
+                      <td class="text-end">{{ budget.amount|floatformat:"2g" }}</td>
+                      <td class="text-end">{{ budget.actual|floatformat:"2g" }}</td>
+                      <td class="text-end">{{ budget.difference|floatformat:"2g" }}</td>
+                      <td class="text-end">{{ budget.running_total|floatformat:"2g" }}</td>
+                      <td class="text-end {% if budget.running_balance < 0 %}text-danger fw-bold{% endif %}">
+                        {{ budget.running_balance|floatformat:"2g"|default:"—" }}
+                      </td>
+                    </tr>
+                  {% endfor %}
+                {% endfor %}
+              </tbody>
+              {% empty %}
+              <tbody>
+                <tr>
+                  <td colspan="6" class="text-muted">
+                    No budget details for this account in the selected scope.
+                  </td>
+                </tr>
+              </tbody>
+            {% endfor %}
+          </table>
+        </div>
       </div>
     </div>
   </div>
-  {% for account_group in account_balance %}
-    <div class="card mb-4">
-      <div class="card-header d-flex justify-content-between align-items-center">
-        <button 
-          type="button" 
-          class="btn btn-link text-decoration-none text-start p-0" 
-          data-bs-toggle="collapse"
-          data-bs-target="#balance-card-{{ account_group.key }}" 
-          aria-expanded="false"
-          aria-controls="balance-card-{{ account_group.key }}">
-          <i class="fa-solid fa-caret-down me-2"></i>
-          <strong> {{ account_group.account }} </strong>
-          <span class="text-muted ms-2">
-            {{ account_group.budget_count }}
-            budget{{ account_group.budget_count|pluralize }}
-          </span>
-        </button>
-        <strong>
-          {{ account_group.amount|floatformat:2 }}
-        </strong>
-      </div>
-      <div id="balance-card-{{ account_group.key }}" class="collapse">
-        <div class="card-body">
-        {% for type_group in account_group.types %}
-          <div class="mb-4">
-            <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-2">
-              <h6 class="mb-0">
-                {{ type_group.type_label }}
-              </h6>
-              <div>
-                <span class="text-muted me-3">
-                  {{ type_group.budget_count }}
-                  budget{{ type_group.budget_count|pluralize }}
-                </span>
-                <strong>
-                  {{ type_group.amount|floatformat:2 }}
-                </strong>
-              </div>
-            </div>
-            <div class="table-responsive">
-              <table class="table table-sm align-middle">
-                <thead>
-                  <tr>
-                    <th>Due Date</th>
-                    <th class="text-center">Budgets</th>
-                    <th class="text-end">Amount</th>
-                    <th class="text-end">Running Total</th>
-                  </tr>
-                </thead>
-                {% for due_date_group in type_group.due_dates %}
-                  <tbody>
-                    <tr>
-                      <td>
-                        <button 
-                          type="button" 
-                          class="btn btn-sm btn-link text-decoration-none p-0" 
-                          data-bs-toggle="collapse"
-                          data-bs-target="#balance-{{ account_group.key }}-{{ type_group.type }}-{{ due_date_group.due_date|date:'Ymd' }}"
-                          aria-expanded="false">
-                          <i class="fa-solid fa-caret-right me-1"></i>
-                          {{ due_date_group.due_date }}
-                        </button>
-                      </td>
-                      <td class="text-center">
-                        {{ due_date_group.budget_count }}
-                      </td>
-                      <td class="text-end">
-                        {{ due_date_group.amount|floatformat:2 }}
-                      </td>
-                      <td class="text-end">
-                        {{ due_date_group.running_total|floatformat:2 }}
-                      </td>
-                    </tr>
-                    <tr 
-                      id="balance-{{ account_group.key }}-{{ type_group.type }}-{{ due_date_group.due_date|date:'Ymd' }}"
-                      class="collapse">
-                      <td colspan="4" class="p-0">
-                        <div class="p-3 bg-light">
-                          <table class="table table-sm mb-0">
-                            <thead>
-                              <tr>
-                                <th>Budget</th>
-                                <th>Category</th>
-                                <th>Notes</th>
-                                <th class="text-end">Amount</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {% for budget in due_date_group.budgets %}
-                                <tr>
-                                  <td> {{ budget.budget_id }} </td>
-                                  <td> {{ budget.category }} </td>
-                                  <td> {{ budget.notes|default_if_none:"" }}</td>
-                                  <td class="text-end"> {{ budget.amount|floatformat:2 }} </td>
-                                </tr>
-                              {% endfor %}
-                            </tbody>
-                          </table>
-                        </div>
-                      </td>
-                    </tr>
-                  </tbody>
-                {% endfor %}
-              </table>
-            </div>
-          </div>
-        {% endfor %}
-      </div>
-    </div>
-    {% empty %}
-    <div class="alert alert-secondary">
-      There are no budgets available for this period.
-    </div>
+  {% empty %}
+  <p>No accounts available.</p>
   {% endfor %}
 </div>

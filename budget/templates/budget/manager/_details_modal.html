@@ -44,7 +44,9 @@
             <th scope="col">Account</th>
             <th scope="col">Type</th>
             <th scope="col">Due Date</th>
-            <th scope="col" class="text-end">Amount</th>
+            <th scope="col" class="text-end">Budget</th>
+            <th scope="col" class="text-end">Actual</th>
+            <th scope="col" class="text-end">Difference</th>
             <th scope="col">Notes</th>
           </tr>
         </thead>
@@ -81,6 +83,12 @@
               </td>
               <td class="text-end">
                 {{ detail.amount|floatformat:"2g" }}
+              </td>
+              <td class="text-end">
+                {{ detail.actual|floatformat:"2g" }}
+              </td>
+              <td class="text-end">
+                {{ detail.difference|floatformat:"2g" }}
               </td>
               <td>{{ detail.notes|default:"" }}</td>
             </tr>

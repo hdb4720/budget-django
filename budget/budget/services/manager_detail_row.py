@@ -34,9 +34,7 @@ def get_detail_row(respond_to, manager_modal, manager):
 
     if respond_to == "selection":
         try:
-            manager_budget_id = int(
-                manager_modal["manager_budget_id"]
-            )
+            manager_budget_id = int(manager_modal["manager_budget_id"])
         except (TypeError, ValueError, KeyError):
             raise Http404("Invalid budget identifier.")
 
@@ -59,19 +57,15 @@ def get_detail_row(respond_to, manager_modal, manager):
                     "type": Budget.BudgetType.TRANSIENT,
                     "due_date": manager_selection.due_date,
                     "amount": manager_selection.amount,
+                    "actual": manager_selection.actual,
+                    "difference": manager_selection.difference,
                     "account": manager_selection.account_id,
                     "notes": manager_selection.notes,
                 }
             )
         else:
-            budget = get_object_or_404(
-                Budget,
-                id=manager_budget_id,
-            )
-
-            budget_form = BudgetForm(
-                instance=budget,
-            )
+            budget = get_object_or_404(Budget, id=manager_budget_id,)
+            budget_form = BudgetForm(instance=budget,)
 
     return {
         "manager_row": manager_row,

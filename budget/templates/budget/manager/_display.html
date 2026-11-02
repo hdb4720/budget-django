@@ -1,15 +1,14 @@
 <!-- budget/templates/budget/manager/_display.html -->
+
 <div id="manager-display" class="container mt-4">
-  <!-- Selector Bar -->
-  {% include "period/_selector.html" %}
+  <div id="manager-controls" class="manager-controls">
+    {% include "period/_selector.html" %}
+    {% include "budget/manager/_view_tabs.html" %}
+  </div>
 
-  <!-- Manager View Selection -->
-  {% include "budget/manager/_view_tabs.html" %}
-
-  <!-- Selected Manager View -->
   {% if manager_view == "balance" %}
-  {% include "budget/manager/_balance.html" %}
+    {% include "budget/manager/_balance.html" %}
   {% else %}
-  {% include "budget/manager/_table.html" %}
+    {% include "budget/manager/_table.html" %}
   {% endif %}
 </div>
