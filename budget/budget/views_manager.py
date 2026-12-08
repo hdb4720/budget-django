@@ -15,12 +15,12 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.views import View
 
-from budget.models import Budget
 from budget.budget.forms import BudgetForm
-
 from budget.models import (
     Account,
     Category,
+    Budget,
+    Period,
 )
 
 from budget.period.period_selector import get_period_selector
@@ -29,6 +29,7 @@ from budget.budget.services.manager_detail_row import get_detail_row
 from budget.budget.services.manager_requests import (
     get_manager_requests,
     get_manager_instance,
+    get_transaction_filters,
 )
 from budget.budget.services.tools.sandbox import sandbox
 
@@ -84,10 +85,91 @@ class BudgetManagerView(View):
             selector["period"].id,
         )
         
+        transaction_filters = None
+        if (
+            manager_requests["manager_view"] == "transactions"
+            and respond_to in ("full", "display")
+        ):
+            starting_context = None
+            if request.GET.get("txn_action") == "start":
+                starting_context = {}
+
+                budget_id = request.GET.get("txn_budget", "")
+                account_id = request.GET.get("txn_account", "")
+
+                if budget_id:
+                    # Budget detail: category and the budget's period,
+                    # across all transaction accounts.
+                    budget = get_object_or_404(
+                        Budget.objects.select_related("category"),
+                        pk=budget_id,
+                    )
+
+                    transaction_period = get_object_or_404(
+                        Period,
+                        scheme_id=selector["scheme"].id,
+                        start_date__lte=budget.due_date,
+                        end_date__gte=budget.due_date,
+                    )
+
+                    category = budget.category
+
+                    starting_context.update({
+                        "category_id": str(category.id),
+                        "category_match": category.full_path,
+                        "category_exact_name": category.full_path,
+                    })
+
+                elif account_id:
+                    # Date subtotal: account and selected period.
+                    account = get_object_or_404(
+                        Account,
+                        pk=account_id,
+                    )
+
+                    transaction_period = selector["period"]
+
+                    starting_context["account_id"] = str(account.id)
+
+                else:
+                    # Existing Budget Manager category Actual link.
+                    category = get_object_or_404(
+                        Category,
+                        pk=request.GET.get("txn_category"),
+                    )
+
+                    transaction_period = get_object_or_404(
+                        Period,
+                        pk=request.GET.get("txn_period"),
+                        scheme_id=selector["scheme"].id,
+                    )
+
+                    starting_context.update({
+                        "category_id": str(category.id),
+                        "category_match": category.full_path,
+                        "category_exact_name": category.full_path,
+                    })
+
+                starting_context.update({
+                    "start_date": (
+                        transaction_period.start_date.isoformat()
+                    ),
+                    "end_date": (
+                        transaction_period.end_date.isoformat()
+                    ),
+                })
+ 
+            transaction_filters = get_transaction_filters(
+                request,
+                selector,
+                starting_context=starting_context,
+            )
+
         manager_context = get_manager_context(
             selector,
             manager_requests["sorting"],
             manager_requests["filtering"],
+            transaction_filters=transaction_filters,
         )
 
         if respond_to in ("full", "display", "table"):

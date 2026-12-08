@@ -14,46 +14,46 @@
 }
 
 :root {
-    --status-future: #9c44b5;
+    --status-future: #e2a3f3;
     --status-future-background: #e2a3f3;
 
-    --status-met: #0e7213;
+    --status-met: #9ef0a2;
     --status-met-background: #9ef0a2;
 
-    --status-due-today: #c2410c;
-    --status-due-today-background: #f55757;
+    --status-due-today: #f4c97a;
+    --status-due-today-background: #f4c97a;
 
-    --status-overdue: #f00e0e;
-    --status-overdue-background: #f35353;
+    --status-overdue: #f09898;
+    --status-overdue-background: #f09898;
 
-    --status-pending: #47e6e3;
-    --status-pending-background: #b8e79f;
+    --status-pending: #fff4ce;
+    --status-pending-background: #fff4ce;
 
-    --status-partial: #7fe047;
-    --status-partial-background: #7fe047; 
+    --status-partial: #97b4d8;;
+    --status-partial-background: #97b4d8; 
 
     --status-on-track: #7fe047;
     --status-on-track-background: #7fe047;
 
-    --status-unbudgeted: #d3bfcc;
+    --status-unbudgeted: #fff4ce;
     --status-unbudgeted-background: #fff4ce;
 
-    --status-incomplete: #64686b;
+    --status-incomplete: #f2f2f2;
     --status-incomplete-background: #f2f2f2;
 
-    --status-active: #0f6b78;
+    --status-active: #e6f4f1;
     --status-active-background: #e6f4f1;
 
-    --status-overfilled: #b91c1c;
+    --status-overfilled: #fdecec;
     --status-overfilled-background: #fdecec;
 
-    --status-available: #1d4ed8;
+    --status-available: #eaf0ff;
     --status-available-background: #eaf0ff;
 
-    --status-watch: #b45309;
+    --status-watch: #fff4ce;
     --status-watch-background: #fff4ce;
 
-    --status-budget-used: #7e22ce;
+    --status-budget-used: #f5eafe;
     --status-budget-used-background: #f5eafe;
 }
 
@@ -224,5 +224,45 @@
     clip-path: inset(0 -100vmax);
 }
 
+.transaction-table {
+    width: 100%;
+    table-layout: fixed;
+}
 
+.transaction-table th:nth-child(1) {
+    width: 12%;
+}
+
+/* Date */
+.transaction-table th:nth-child(2) {
+    width: 10%;
+}
+
+/* Account */
+.transaction-table th:nth-child(3) {
+    width: 22%;
+}
+
+/* Category */
+.transaction-table th:nth-child(4) {
+    width: 25%;
+}
+
+/* Description */
+.transaction-table th:nth-child(5) {
+    width: 19%;
+}
+
+/* Memo */
+.transaction-table th:nth-child(6) {
+    width: 12%;
+}
+
+/* Amount */
+
+.transaction-table .transaction-text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
 

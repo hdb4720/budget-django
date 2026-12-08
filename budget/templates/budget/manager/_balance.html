@@ -109,7 +109,33 @@
                     </button>
                   </th>
                   <td class="text-end">{{ date_group.amount|floatformat:"2g" }}</td>
+
                   <td class="text-end">{{ date_group.actual|floatformat:"2g" }}</td>
+                  <td class="text-end">
+                    {% if account_group.account_id != None %}
+                      <button 
+                        type="button" 
+                        id="balance-actual-{{ account_group.key }}-{{ forloop.counter }}"
+                        class="btn btn-link btn-sm p-0 text-nowrap" 
+                        title="Review this account's transactions for the selected period"
+                        data-balance-transactions 
+                        hx-get="{% url 'budget-manager' %}" 
+                        hx-target="#manager-display" 
+                        hx-swap="outerHTML"
+                        hx-include="#selector-scheme, #selector-period, #selector-selected-date" 
+                        hx-vals='{
+                          "respond_to": "display",
+                          "manager_view": "transactions",
+                          "txn_action": "start",
+                          "txn_account": "{{ account_group.account_id }}"
+                        }'
+                      >
+                        {{ date_group.actual|floatformat:"2g" }}
+                      </button>
+                    {% else %}
+                      {{ date_group.actual|floatformat:"2g" }}
+                    {% endif %}
+                  </td>
                   <td class="text-end">{{ date_group.difference|floatformat:"2g" }}</td>
                   <td class="text-end">{{ date_group.running_total|floatformat:"2g" }}</td>
                   <td class="text-end fw-bold {% if date_group.running_balance < 0 %}text-danger{% endif %}">
@@ -140,7 +166,26 @@
                         {% endif %}
                       </td>
                       <td class="text-end">{{ budget.amount|floatformat:"2g" }}</td>
-                      <td class="text-end">{{ budget.actual|floatformat:"2g" }}</td>
+                      <td class="text-end">
+                        <button 
+                          type="button" 
+                          id="balance-budget-actual-{{ budget.budget_id }}" class="btn btn-link btn-sm p-0 text-nowrap"
+                          title="Review this category's transactions for the budget's period" 
+                          data-balance-transactions
+                          hx-get="{% url 'budget-manager' %}" 
+                          hx-target="#manager-display" 
+                          hx-swap="outerHTML"
+                          hx-include="#selector-scheme, #selector-period, #selector-selected-date" 
+                          hx-vals='{
+                            "respond_to": "display",
+                            "manager_view": "transactions",
+                            "txn_action": "start",
+                            "txn_budget": "{{ budget.budget_id }}"
+                          }'
+                        >
+                          {{ budget.actual|floatformat:"2g" }}
+                        </button>
+                      </td>
                       <td class="text-end">{{ budget.difference|floatformat:"2g" }}</td>
                       <td class="text-end">{{ budget.running_total|floatformat:"2g" }}</td>
                       <td class="text-end {% if budget.running_balance < 0 %}text-danger fw-bold{% endif %}">

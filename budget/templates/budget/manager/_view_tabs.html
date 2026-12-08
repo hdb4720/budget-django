@@ -39,6 +39,26 @@
     </button>
 
     <button 
+      type="button"
+      class="btn {% if manager_view == 'transactions' %}btn-primary{% else %}btn-outline-primary{% endif %}"
+      hx-get="{% url 'budget-manager' %}" 
+      hx-target="#manager-display" 
+      hx-swap="outerHTML" 
+      hx-include="
+        #selector-scheme, 
+        #selector-period, 
+        #selector-selected-date
+      " 
+      hx-vals='{
+        "respond_to": "display",
+        "manager_view": "transactions",
+        "txn_action": "open"
+      }'
+    >
+      Transactions
+    </button>
+
+    <button 
       type="button" 
       class="btn btn-outline-secondary ms-2" 
       hx-get="{% url 'budget-manager' %}"

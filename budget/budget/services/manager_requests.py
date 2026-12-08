@@ -1,5 +1,11 @@
 # budget/services/manager_requests.py
 
+from calendar import monthrange
+from datetime import date
+
+from django.utils import timezone
+from django.utils.dateparse import parse_date
+
 def get_manager_requests(request):
     return {
         "respond_to": request.GET.get("respond_to", "full"),
@@ -17,7 +23,7 @@ def get_manager_view(request):
         request.session.get("manager_view", "budgets"),
     )
 
-    if manager_view not in ("budgets", "balance"):
+    if manager_view not in ("budgets", "balance", "transactions"):
         manager_view = "budgets"
 
     return manager_view
@@ -99,6 +105,20 @@ def get_manager_other(request):
         "manager_category_id",
         "manager_budget_id",
         "manager_instance",
+        "txn_action",
+        "txn_account",
+        "txn_category",
+        "txn_category_match",
+        "txn_description_match",
+        "txn_memo_match",
+        "txn_amount",
+        "txn_either_sign",
+        "txn_date_mode",
+        "txn_date_from",
+        "txn_date_to",
+        "txn_sort",
+        "txn_period",
+        "txn_budget",
     }
     
     for key, value in request.GET.items():
@@ -106,3 +126,208 @@ def get_manager_other(request):
             other[key] = value
             
     return other
+
+def get_transaction_filters(
+    request, 
+    selector, 
+    starting_context=None
+):
+    defaults = {
+        "account_id": "",
+        "category_id": "",
+        "start_date": selector["period"].start_date.isoformat(),
+        "end_date": selector["period"].end_date.isoformat(),
+        "category_match": "",
+        "description_match": "",
+        "memo_match": "",
+        "amount": "",
+        "either_sign": False,
+        "date_mode": "period",
+        "date_from": "",
+        "date_to": "",
+        "date_error": "",
+        "sort_field": "date",
+        "sort_direction": "asc",
+        "category_exact_name": "",
+    }
+
+    instance = get_manager_instance(request)
+
+    instances = dict(
+        request.session.get("transaction_reviews_by_instance", {})
+    )
+    saved = instances.get(instance)
+
+    action = request.GET.get("txn_action", "")
+
+    if (
+        saved is None
+        or starting_context is not None
+        or action == "open"
+    ):
+        starting = {
+            **defaults,
+            **(starting_context or {}),
+        }
+        saved = {
+            "starting": starting,
+            "current": dict(starting),
+        }
+        
+    current = {
+        **defaults,
+        **saved["current"],
+    }
+
+    if action == "reset":
+        current = {
+            **defaults,
+            **saved["starting"],
+        }
+
+    elif action == "apply":
+        current.update({
+            "account_id": request.GET.get("txn_account", ""),
+            "category_id": (
+                current.get("category_id", "")
+                if (
+                    request.GET.get(
+                        "txn_category_match", ""
+                    ).strip()
+                    == current.get("category_exact_name", "")
+                )
+                else ""
+            ),
+            "category_match": request.GET.get(
+                "txn_category_match", ""
+            ).strip(),
+            "description_match": request.GET.get(
+                "txn_description_match", ""
+            ).strip(),
+            "memo_match": request.GET.get(
+                "txn_memo_match", ""
+            ).strip(),
+            "amount": request.GET.get("txn_amount", "").strip(),
+            "either_sign": request.GET.get("txn_either_sign") == "1",
+        })
+        apply_transaction_dates(
+            current,
+            saved["starting"],
+            request.GET,
+        )
+
+    elif action == "sort":
+        field = request.GET.get("txn_sort", "")
+
+        if field in (
+            "date",
+            "account",
+            "category",
+            "description",
+            "memo",
+            "amount",
+        ):
+            if (
+                field == current["sort_field"]
+                and current["sort_direction"] == "asc"
+            ):
+                direction = "desc"
+            else:
+                direction = "asc"
+
+            current["sort_field"] = field
+            current["sort_direction"] = direction
+
+    if instance:
+        instances[instance] = {
+            "starting": dict(saved["starting"]),
+            "current": current,
+        }
+        request.session["transaction_reviews_by_instance"] = instances
+
+    return current
+
+def apply_transaction_dates(current, starting, params):
+    mode = params.get("txn_date_mode", "period")
+    date_from = params.get("txn_date_from", "").strip()
+    date_to = params.get("txn_date_to", "").strip()
+
+    current.update({
+        "date_mode": mode,
+        "date_from": date_from,
+        "date_to": date_to,
+        "date_error": "",
+    })
+
+    today = timezone.localdate()
+
+    try:
+        if mode == "period":
+            start = parse_date(starting["start_date"])
+            end = parse_date(starting["end_date"])
+
+        elif mode == "today":
+            start = end = today
+
+        elif mode in ("month", "quarter", "year"):
+            if mode == "month":
+                first_month = last_month = today.month
+
+            elif mode == "quarter":
+                first_month = ((today.month - 1) // 3) * 3 + 1
+                last_month = first_month + 2
+
+            else:
+                first_month = 1
+                last_month = 12
+
+            start = date(today.year, first_month, 1)
+            end = date(
+                today.year,
+                last_month,
+                monthrange(today.year, last_month)[1],
+            )
+
+        elif mode == "specific":
+            start = end = parse_date(date_from)
+
+            if start is None:
+                raise ValueError("Choose a specific date.")
+
+        elif mode == "range":
+            start = parse_date(date_from)
+            end = parse_date(date_to)
+
+            if start is None or end is None:
+                raise ValueError("Enter both dates for a custom range.")
+
+            if start > end:
+                raise ValueError(
+                    "The From date must be on or before the Through date."
+                )
+
+        elif mode == "all":
+            current["start_date"] = ""
+            current["end_date"] = ""
+            return
+
+        else:
+            raise ValueError("Choose a valid date option.")
+
+        if start is None or end is None:
+            raise ValueError("The starting period dates are unavailable.")
+
+        current["start_date"] = start.isoformat()
+        current["end_date"] = end.isoformat()
+
+    except ValueError as error:
+        current["date_error"] = (
+            str(error)
+            if mode not in ("specific", "range")
+            else (
+                "Enter valid dates. For a custom range, the From date "
+                "must be on or before the Through date."
+            )
+        )
+
+

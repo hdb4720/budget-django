@@ -58,6 +58,34 @@
     });
 
     const storageKey = "budget-manager-return";
+    const transactionReturnKey = "budget-manager-transaction-return";
+    const balanceReturnKey = "budget-balance-transaction-return";
+
+    document.addEventListener("click", function (event) {
+      const button = event.target.closest("[data-balance-transactions]");
+      if (!button) return;
+
+      const balances = document.getElementById("account-balances");
+      if (!balances) return;
+
+      const state = {
+        buttonId: button.id,
+        openIds: Array.from(
+          balances.querySelectorAll(".collapse.show[id]")
+        ).map(element => element.id),
+        offset: button.getBoundingClientRect().top,
+        scrollY: window.scrollY,
+        scheme: document.getElementById("selector-scheme")?.value,
+        period: document.getElementById("selector-period")?.value
+      };
+
+      try {
+        sessionStorage.setItem(balanceReturnKey, JSON.stringify(state));
+      } 
+      catch (error) {
+        console.warn("Could not remember Account Balances position.", error);
+      }
+    }, true);
 
     let controlsObserver = null;
 
@@ -99,9 +127,11 @@
     // Remember the row before Bootstrap opens the modal.
     // Delegation also works after HTMX replaces the table.
     document.addEventListener("click", function (event) {
-      const button = event.target.closest("[data-manager-detail]");
-      if (!button) return;
+      const button = event.target.closest(
+        "[data-manager-detail], [data-manager-transactions]"
+      );
 
+      if (!button) return;
       const row = button.closest(".manager-status-row");
       if (!row) return;
 
@@ -115,26 +145,42 @@
         previousIds: rows.slice(0, index).reverse().map(r => r.id),
         nextIds: rows.slice(index + 1).map(r => r.id),
         offset: row.getBoundingClientRect().top,
-        scrollY: window.scrollY
+        scrollY: window.scrollY,
+        scheme: document.getElementById("selector-scheme")?.value,
+        period: document.getElementById("selector-period")?.value
       };
 
       try {
-        sessionStorage.setItem(storageKey, JSON.stringify(state));
+        const key = button.hasAttribute("data-manager-transactions")
+          ? transactionReturnKey
+          : storageKey;
+
+        sessionStorage.setItem(key, JSON.stringify(state));
+
       } catch (error) {
         console.warn("Could not remember manager position.", error);
       }
     }, true);
 
-    function restoreManagerRow() {
+    function restoreManagerRow({
+      positionKey = storageKey,
+      force = false
+    } = {}) {
       const url = new URL(window.location.href);
-      if (url.searchParams.get("restore_row") !== "1") return;
 
-      const savedBudgetId = url.searchParams.get("saved_budget_id");
-      let state = null;
+      if (!force && url.searchParams.get("restore_row") !== "1") {
+        return;
+      }
+
+      const savedBudgetId = force
+        ? null
+        : url.searchParams.get("saved_budget_id");
+
+        let state = null;
 
       try {
-        state = JSON.parse(sessionStorage.getItem(storageKey));
-        sessionStorage.removeItem(storageKey);
+        state = JSON.parse(sessionStorage.getItem(positionKey));
+        sessionStorage.removeItem(positionKey);
       } catch (error) {
         console.warn("Could not read manager position.", error);
       }
@@ -200,9 +246,15 @@
             target.getBoundingClientRect().top - offset
           );
 
-          const button = target.querySelector("[data-manager-detail]");
+          const button = target.querySelector(
+            positionKey === transactionReturnKey
+              ? "[data-manager-transactions]"
+              : "[data-manager-detail]"
+          );
+
           if (button) button.focus({ preventScroll: true });
-        } else if (state) {
+        } 
+        else if (state) {
           window.scrollTo(0, state.scrollY);
         }
 
@@ -213,11 +265,140 @@
       });
     }
 
-    if (document.readyState === "complete") {
-      restoreManagerRow();
-    } else {
-      window.addEventListener("load", restoreManagerRow, { once: true });
+    function restoreTransactionReturn() {
+      // Wait until Budget Manager rows are present again.
+      if (!document.querySelector(".manager-status-row[id]")) return;
+
+      let state;
+
+      try {
+        state = JSON.parse(
+          sessionStorage.getItem(transactionReturnKey)
+        );
+      } catch (error) {
+        console.warn("Could not read transaction return position.", error);
+        sessionStorage.removeItem(transactionReturnKey);
+        return;
+      }
+
+      if (!state) return;
+
+      const scheme = document.getElementById("selector-scheme")?.value;
+      const period = document.getElementById("selector-period")?.value;
+
+      // A different selection should not restore an unrelated position.
+      if (state.scheme !== scheme || state.period !== period) {
+        sessionStorage.removeItem(transactionReturnKey);
+        return;
+      }
+
+      restoreManagerRow({
+        positionKey: transactionReturnKey,
+        force: true
+      });
     }
+
+    document.addEventListener("htmx:afterSettle", function (event) {
+      if (event.detail.target?.id !== "manager-display") return;
+
+      restoreTransactionReturn();
+      restoreBalanceReturn();
+    });
+
+    function restoreBalanceReturn() {
+      const balances = document.getElementById("account-balances");
+      if (!balances) return;
+
+      let state;
+
+      try {
+        state = JSON.parse(sessionStorage.getItem(balanceReturnKey));
+      } catch (error) {
+        console.warn("Could not read Account Balances position.", error);
+        sessionStorage.removeItem(balanceReturnKey);
+        return;
+      }
+
+      if (!state) return;
+
+      const scheme = document.getElementById("selector-scheme")?.value;
+      const period = document.getElementById("selector-period")?.value;
+
+      sessionStorage.removeItem(balanceReturnKey);
+
+      if (state.scheme !== scheme || state.period !== period) return;
+
+      // Restore expansion immediately, without collapse animations.
+      for (const id of state.openIds) {
+        const panel = document.getElementById(id);
+        if (!panel || !balances.contains(panel)) continue;
+
+        panel.classList.add("show");
+
+        for (const toggle of balances.querySelectorAll("[data-bs-target]")) {
+          if (toggle.getAttribute("data-bs-target") === `#${id}`) {
+            toggle.setAttribute("aria-expanded", "true");
+            toggle.classList.remove("collapsed");
+          }
+        }
+      }
+
+      requestAnimationFrame(() => {
+        measureManagerControls();
+
+        requestAnimationFrame(() => {
+          const button = document.getElementById(state.buttonId);
+
+          if (button) {
+            const container = document.getElementById("manager-container");
+
+            const controlsHeight = parseFloat(
+              getComputedStyle(container)
+                .getPropertyValue("--manager-controls-height")
+            ) || 0;
+
+            const headings = button.closest("table")
+              ?.querySelector(".manager-column-headings");
+
+            const headingsHeight =
+              headings &&
+                !container.classList.contains("headings-not-sticky")
+                ? headings.getBoundingClientRect().height
+                : 0;
+
+            const offset = Math.max(
+              state.offset,
+              controlsHeight + headingsHeight + 12
+            );
+
+            window.scrollBy(
+              0,
+              button.getBoundingClientRect().top - offset
+            );
+
+            button.focus({ preventScroll: true });
+          } else {
+            window.scrollTo(0, state.scrollY);
+          }
+        });
+      });
+    }
+
+    function restoreInitialPosition() {
+      restoreManagerRow();
+      restoreTransactionReturn();
+      restoreBalanceReturn();
+    }
+
+    if (document.readyState === "complete") {
+      restoreInitialPosition();
+    } 
+    else {
+      window.addEventListener("load", restoreInitialPosition, {once: true});
+    }
+
+
+
   })();
 </script>
 {% endblock %}

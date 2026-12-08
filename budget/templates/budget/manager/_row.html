@@ -27,9 +27,26 @@
   <td class="text-end text-nowrap">
     {{ item.amount|floatformat:"2g" }}
   </td>
-  <!-- Actual (right aligned) -->
+  <!-- Actual: open a transaction investigation -->
   <td class="text-end text-nowrap">
-    {{ item.actual|floatformat:"2g" }}
+    <button 
+      type="button" 
+      class="btn btn-link btn-sm p-0 text-nowrap"
+      title="Review transactions for this category and period" 
+      hx-get="{% url 'budget-manager' %}"
+      hx-target="#manager-display" 
+      hx-swap="outerHTML"
+      hx-include="#selector-scheme, #selector-period, #selector-selected-date" hx-vals='{
+          "respond_to": "display",
+          "manager_view": "transactions",
+          "txn_action": "start",
+          "txn_category": "{{ item.category_id }}",
+          "txn_period": "{{ item.period_id }}"
+        }'
+      data-manager-transactions
+    >
+      {{ item.actual|floatformat:"2g" }}
+    </button>
   </td>
   <!-- Difference (right aligned) -->
   <td class="text-end text-nowrap">
@@ -65,10 +82,5 @@
     >
       Detail
     </button>
-
-
-
-
-
   </td>
 </tr>

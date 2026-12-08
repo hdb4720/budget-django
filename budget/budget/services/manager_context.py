@@ -2,11 +2,12 @@
 
 from collections import defaultdict
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 import re
 
 from django.db.models import F
 from django.shortcuts import get_object_or_404
+from django.utils.dateparse import parse_date
 from django.utils import timezone
 
 from django.db.models import (
@@ -180,7 +181,12 @@ def filter_details(details, period, filtering, actuals):
 
     return filtered
 
-def get_manager_context(selected, sorting, filtering):
+def get_manager_context(
+    selected,
+    sorting,
+    filtering,
+    transaction_filters=None,
+):
     scheme = selected["scheme"]
     period = selected["period"]
     periods = selected["periods"]
@@ -188,6 +194,13 @@ def get_manager_context(selected, sorting, filtering):
     accounts = build_accounts()
     categories = build_categories()
     transactions = build_transactions(period.end_date)
+    transaction_review = build_transaction_review(
+        period,
+        transactions,
+        accounts,
+        categories,
+        transaction_filters or {},
+    )    
     summaries = build_summaries(scheme)
     histories = build_histories(period, transactions)
     period_histories = build_period_histories(summaries)
@@ -269,6 +282,7 @@ def get_manager_context(selected, sorting, filtering):
         "accounts": accounts,
         "categories": categories,
         "transactions": transactions,
+        "transaction_review": transaction_review,        
         "summaries": summaries,
         "histories": histories,
         "period_histories": period_histories,
@@ -290,6 +304,255 @@ def build_transactions(thru_date):
     return (
         Transaction.objects.select_related("category", "account")
     )
+
+def transaction_pattern(value):
+    if not value:
+        return None
+
+    expression = "".join(
+        ".*" if character == "%"
+        else "." if character == "_"
+        else re.escape(character)
+        for character in value
+    )
+
+    return re.compile(
+        expression,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+
+def build_transaction_review(
+    period,
+    transactions,
+    accounts,
+    categories,
+    filters,
+):
+    account_id = filters.get("account_id", "")
+    category_id = filters.get("category_id", "")
+
+    category_match = filters.get("category_match", "")
+    description_match = filters.get("description_match", "")
+    memo_match = filters.get("memo_match", "")
+    amount_text = filters.get("amount", "")
+    either_sign = filters.get("either_sign", False)
+
+    date_mode = filters.get("date_mode", "period")
+    date_from = filters.get("date_from", "")
+    date_to = filters.get("date_to", "")
+    date_error = filters.get("date_error", "")
+
+    if date_mode == "all":
+        start_date = None
+        end_date = None
+    else:
+        start_date = (
+            parse_date(filters.get("start_date", ""))
+            or period.start_date
+        )
+        end_date = (
+            parse_date(filters.get("end_date", ""))
+            or period.end_date
+        )
+
+    valid_accounts = {
+        str(account.id)
+        for account in accounts
+    }
+    valid_categories = {
+        str(category.id)
+        for category in categories
+    }
+
+    errors = []
+
+    if date_error:
+        errors.append(date_error)
+
+    if account_id and account_id not in valid_accounts:
+        errors.append("The selected account is not valid.")
+
+    if (
+        category_id
+        and category_id != "uncategorized"
+        and category_id not in valid_categories
+    ):
+        errors.append("The selected category is not valid.")
+
+    amount = None
+
+    if amount_text:
+        try:
+            amount = Decimal(amount_text)
+
+            if (
+                not amount.is_finite()
+                or abs(amount) > Decimal("99999999.99")
+                or amount != amount.quantize(Decimal("0.01"))
+            ):
+                raise ValueError
+
+        except (InvalidOperation, ValueError):
+            errors.append(
+                "Enter an amount within 99,999,999.99 of zero, "
+                "with no more than two decimal places."
+            )
+
+    matching = transactions.all()
+
+    if start_date is not None:
+        matching = matching.filter(trn_date__gte=start_date)
+
+    if end_date is not None:
+        matching = matching.filter(trn_date__lte=end_date)
+
+    if errors:
+        matching = matching.none()
+
+    else:
+        if account_id:
+            matching = matching.filter(account_id=account_id)
+
+        if category_id == "uncategorized":
+            matching = matching.filter(category_id__isnull=True)
+        elif category_id:
+            matching = matching.filter(category_id=category_id)
+
+        if amount is not None:
+            if either_sign:
+                matching = matching.filter(
+                    amount__in=(amount, -amount)
+                )
+            else:
+                matching = matching.filter(amount=amount)
+
+    category_pattern = (
+        None
+        if category_id
+        else transaction_pattern(category_match)
+    )
+
+    description_pattern = transaction_pattern(description_match)
+    memo_pattern = transaction_pattern(memo_match)
+
+    rows = []
+
+    for transaction in matching.order_by(
+        "trn_date",
+        "account__short_name",
+        "id",
+    ):
+        category_name = (
+            transaction.category.full_path
+            if transaction.category_id is not None
+            else "Uncategorized"
+        )
+
+        if (
+            category_pattern is not None
+            and category_pattern.fullmatch(category_name) is None
+        ):
+            continue
+
+        if (
+            description_pattern is not None
+            and description_pattern.fullmatch(
+                transaction.description
+            ) is None
+        ):
+            continue
+
+        if (
+            memo_pattern is not None
+            and memo_pattern.fullmatch(transaction.memo or "") is None
+        ):
+            continue
+
+        rows.append(transaction)
+
+    sort_keys = {
+        "date": lambda transaction: transaction.trn_date,
+        "account": lambda transaction: str(
+            transaction.account
+        ).casefold(),
+        "category": lambda transaction: (
+            transaction.category.full_path
+            if transaction.category_id is not None
+            else "Uncategorized"
+        ).casefold(),
+        "description": lambda transaction: (
+            transaction.description or ""
+        ).casefold(),
+        "memo": lambda transaction: (
+            transaction.memo or ""
+        ).casefold(),
+        "amount": lambda transaction: transaction.amount,
+    }
+
+    sort_field = filters.get("sort_field", "date")
+    if sort_field not in sort_keys:
+        sort_field = "date"
+
+    sort_direction = filters.get("sort_direction", "asc")
+    if sort_direction not in ("asc", "desc"):
+        sort_direction = "asc"
+
+    rows.sort(
+        key=sort_keys[sort_field],
+        reverse=sort_direction == "desc",
+    )
+
+    columns = []
+
+    for field, label in (
+        ("date", "Date"),
+        ("account", "Account"),
+        ("category", "Category"),
+        ("description", "Description"),
+        ("memo", "Memo"),
+        ("amount", "Amount"),
+    ):
+        active = field == sort_field
+
+        columns.append({
+            "field": field,
+            "label": label,
+            "active": active,
+            "indicator": (
+                "▲" if sort_direction == "asc" else "▼"
+            ) if active else "",
+            "aria_sort": (
+                "ascending"
+                if sort_direction == "asc"
+                else "descending"
+            ) if active else "none",
+        })
+
+    return {
+        "rows": rows,
+        "count": len(rows),
+        "total": sum(
+            (transaction.amount for transaction in rows),
+            ZERO,
+        ),
+        "start_date": start_date,
+        "end_date": end_date,
+        "account_id": account_id,
+        "category_id": category_id,
+        "category_match": category_match,
+        "description_match": description_match,
+        "memo_match": memo_match,
+        "amount": amount_text,
+        "either_sign": either_sign,
+        "errors": errors,
+        "date_mode": date_mode,
+        "date_from": date_from,
+        "date_to": date_to,
+        "sort_field": sort_field,
+        "sort_direction": sort_direction,
+        "columns": columns,
+        "category_exact": bool(category_id),
+    }
 
 def build_summaries(scheme):
     summaries = (

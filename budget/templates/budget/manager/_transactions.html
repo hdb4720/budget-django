@@ -1,0 +1,342 @@
+<div id="transaction-review">
+
+  <form 
+    method="get" 
+    action="{% url 'budget-manager' %}" 
+    hx-get="{% url 'budget-manager' %}" 
+    hx-target="#manager-display"
+    hx-swap="outerHTML" 
+    hx-include="#selector-scheme, #selector-period, #selector-selected-date"
+    class="row g-2 align-items-end mb-3"
+  >
+    <input 
+      type="hidden" 
+      name="respond_to" 
+      value="display"
+    >
+    <input 
+      type="hidden" 
+      name="manager_view" 
+      value="transactions"
+    >
+  
+    <div class="col-md-4">
+      <label for="txn-account" class="form-label">
+        Account
+      </label>
+      <select 
+        id="txn-account" 
+        name="txn_account" 
+        class="form-select form-select-sm"
+      >
+        <option 
+          value=""
+        >
+          All accounts
+        </option>
+  
+        {% for account in accounts %}
+          <option value="{{ account.id }}"
+            {% if transaction_review.account_id == account.id|stringformat:"s" %}selected{% endif %}>
+            {{ account }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+  
+    <div class="col-md-4">
+      <label for="txn-category" class="form-label">
+        Category
+      </label>
+      <input 
+        type="text" 
+        id="txn-category" 
+        name="txn_category_match" 
+        value="{{ transaction_review.category_match }}"
+        class="form-control form-control-sm" 
+        placeholder="All categories"
+      >
+      {% if transaction_review.category_exact %}
+        <div class="small text-muted">
+          Exact category selected from Budget Manager.
+          Edit this field to use a different category or pattern.
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="col-md-4">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <label for="txn-amount" class="form-label mb-0">
+          Amount
+        </label>
+
+        <div class="form-check mb-0">
+          <input 
+            type="checkbox" 
+            id="txn-either-sign" 
+            name="txn_either_sign" 
+            value="1" 
+            class="form-check-input"
+            {% if transaction_review.either_sign %}checked{% endif %}
+          >
+          <label for="txn-either-sign" class="form-check-label">
+            Either sign
+          </label>
+        </div>
+      </div>
+
+      <input 
+        type="number" 
+        step="0.01" 
+        min="-99999999.99" 
+        max="99999999.99" 
+        id="txn-amount" 
+        name="txn_amount"
+        value="{{ transaction_review.amount }}" 
+        class="form-control form-control-sm"
+      >
+    </div>
+
+    <div class="col-md-6">
+      <label for="txn-description" class="form-label">
+        Description
+      </label>
+      <input 
+        type="text" 
+        id="txn-description" 
+        name="txn_description_match"
+        value="{{ transaction_review.description_match }}" 
+        class="form-control form-control-sm"
+        placeholder="All descriptions"
+      >
+    </div>
+    
+    <div class="col-md-6">
+      <label for="txn-memo" class="form-label">
+        Memo
+      </label>
+      <input 
+        type="text" 
+        id="txn-memo" 
+        name="txn_memo_match" 
+        value="{{ transaction_review.memo_match }}"
+        class="form-control form-control-sm" 
+        placeholder="All memos"
+      >
+    </div>
+    
+    <div class="col-12 small text-muted">
+      Text filters: % matches any number of characters;
+      _ matches one character. Without wildcards, match the
+      complete field. Capitalization is ignored.
+      Leave blank to include all values.
+    </div>
+
+    <div class="col-md-4">
+      <label for="txn-date-mode" class="form-label">
+        Transaction Date
+      </label>
+    
+      <select 
+        id="txn-date-mode" 
+        name="txn_date_mode" 
+        class="form-select form-select-sm"
+      >
+        <option 
+          value="period" {% if transaction_review.date_mode == "period" %}selected{% endif %}
+        >
+          Selected period
+        </option>
+    
+        <option 
+          value="today" {% if transaction_review.date_mode == "today" %}selected{% endif %}
+        >
+          Today
+        </option>
+    
+        <option 
+          value="month" {% if transaction_review.date_mode == "month" %}selected{% endif %}
+        >
+          This month
+        </option>
+    
+        <option value="quarter" {% if transaction_review.date_mode == "quarter" %}selected{% endif %}>
+          This quarter
+        </option>
+    
+        <option 
+          value="year" {% if transaction_review.date_mode == "year" %}selected{% endif %}
+        >
+          This year
+        </option>
+    
+        <option 
+          value="specific" {% if transaction_review.date_mode == "specific" %}selected{% endif %}
+        >
+          Specific date
+        </option>
+    
+        <option 
+          value="range" {% if transaction_review.date_mode == "range" %}selected{% endif %}
+        >
+          Custom range
+        </option>
+    
+        <option value="all" {% if transaction_review.date_mode == "all" %}selected{% endif %}>
+          All dates
+        </option>
+      </select>
+    </div>
+    
+    <div class="col-md-4">
+      <label for="txn-date-from" class="form-label">
+        From / Specific date
+      </label>
+    
+      <input type="date" id="txn-date-from" name="txn_date_from" value="{{ transaction_review.date_from }}"
+        class="form-control form-control-sm">
+    </div>
+    
+    <div class="col-md-4">
+      <label for="txn-date-to" class="form-label">
+        Through
+      </label>
+    
+      <input type="date" id="txn-date-to" name="txn_date_to" value="{{ transaction_review.date_to }}"
+        class="form-control form-control-sm">
+    </div>
+    
+    <div class="col-12 small text-muted">
+      Specific date uses the From field. Custom range uses both
+      date fields, including both dates. Other options ignore
+      these entries. Selected period restores the investigation’s
+      original period.
+    </div>
+
+    <div class="col-md-3">
+      <button 
+        type="submit" 
+        name="txn_action" 
+        value="apply" 
+        class="btn btn-primary btn-sm"
+      >
+        Apply
+      </button>
+      
+      <button 
+        type="submit" 
+        name="txn_action" 
+        value="reset" 
+        formnovalidate 
+        class="btn btn-outline-secondary btn-sm"
+      >
+        Reset
+      </button>
+    </div>
+  </form>
+  
+  {% if transaction_review.errors %}
+    <div class="alert alert-danger" role="alert">
+      {% for error in transaction_review.errors %}
+        <div>{{ error }}</div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
+    <div>
+      <strong>Transactions</strong>
+      <span class="text-muted">
+        {% if transaction_review.errors %}
+          Results unavailable until filter errors are corrected.
+        {% elif transaction_review.date_mode == "all" %}
+          All dates
+        {% else %}
+          {{ transaction_review.start_date|date:"Y-m-d" }}
+          through
+          {{ transaction_review.end_date|date:"Y-m-d" }}
+        {% endif %}
+      </span>
+    </div>
+    <div>
+      {{ transaction_review.count }} transaction{{ transaction_review.count|pluralize }}
+      &middot;
+      <strong>
+        Net total: {{ transaction_review.total|floatformat:2 }}
+      </strong>
+    </div>
+  </div>
+
+  <div class="table-responsive manager-table-wrapper">
+    <table class="table table-sm table-striped table-hover transaction-table">
+      <thead class="manager-column-headings">
+        <tr>
+          {% for column in transaction_review.columns %}
+            <th scope="col" aria-sort="{{ column.aria_sort }}" {% if column.field == "amount" %}class="text-end" {% endif %}>
+              <button 
+                type="button"
+                class="btn btn-link btn-sm p-0 text-decoration-none text-nowrap {% if column.active %}fw-bold{% endif %}"
+                hx-get="{% url 'budget-manager' %}" 
+                hx-target="#manager-display" 
+                hx-swap="outerHTML"
+                hx-include="#selector-scheme, #selector-period, #selector-selected-date" hx-vals='{
+                          "respond_to": "display",
+                          "manager_view": "transactions",
+                          "txn_action": "sort",
+                          "txn_sort": "{{ column.field }}"
+                        }'>
+                {{ column.label }}
+                <span aria-hidden="true">{{ column.indicator }}</span>
+              </button>
+            </th>
+          {% endfor %}
+        </tr>
+      </thead>
+
+      <tbody>
+        {% for transaction in transaction_review.rows %}
+        <tr>
+          <td class="text-nowrap">
+            {{ transaction.trn_date|date:"Y-m-d" }}
+          </td>
+
+          <td>
+            {{ transaction.account }}
+          </td>
+
+          <td 
+            class="transaction-text" 
+            title="{{ transaction.category.full_path|default:'Uncategorized' }}"
+          >
+            {{ transaction.category.full_path|default:"Uncategorized" }}
+          </td>
+
+          <td 
+            class="transaction-text" 
+            title="{{ transaction.description }}"
+          >
+            {{ transaction.description }}
+          </td>
+
+          <td 
+            class="transaction-text" 
+            title="{{ transaction.memo }}"
+          >
+            {{ transaction.memo }}
+          </td>
+
+          <td class="text-end text-nowrap">
+            {{ transaction.amount|floatformat:2 }}
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="6" class="text-center text-muted py-4">
+            No transactions match the selected filters.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>

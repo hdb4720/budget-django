@@ -8,7 +8,10 @@
 
   {% if manager_view == "balance" %}
     {% include "budget/manager/_balance.html" %}
+  {% elif manager_view == "transactions" %}
+    {% include "budget/manager/_transactions.html" %}
   {% else %}
     {% include "budget/manager/_table.html" %}
   {% endif %}
+
 </div>
