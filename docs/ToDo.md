@@ -1,37 +1,51 @@
 ## Next
-1. BUD-002 View Transaction Details
-2. BUD-001 Controls
+## Next
+1. Finish IMP-001 iteration checkpoint.
+2. Resume BUD-003 — Budget account transfers.
 
 ## Backlog
-
-### BUD-001 - Controls
-
-- Default Settings
-    - Reassign current Settings as Default Settings
-        - New session loads Default Settings from Configuration
-    - Add budget-manager configuration properties 
-    - Add a default scheme setting to replace schemes.first() during initial selection. 
-- Current Settings
-    - Always on 
-        - Provide a collapse option
-    - Radio buttons and Dropdowns on left side margin
-        - Could also look at top row margin below Options menu
-
 ### BUD-003 - Budget account transfers
 
 - If an Account is chosen as Category on a Budget row
-    - Generate two Budget rows that schedules a dated transfer with a source account, destination account, and amount. 
-    - Include the withdrawal and deposit in each account’s funding projection. 
-
-### BUD-004 - Quicken Importer
-
-- Revise existing Importer to meet current display and handling unb Budget Manager 
+    - Generate two Budget rows that schedules a dated transfer with a source account, destination account, and amount.
+    - Include the withdrawal and deposit in each account’s funding projection.
+    - Select two existing budget rows and link them as one transfer, preserving their IDs and transaction-allocation behavior.
 
 ### BUD-005 - Autogenerate Next Period
+- Provide a means to roll current budget to the following period
 
 ### BUD-006 - Review and document the Budget Manager code together
 
-- Provide a means to roll current budget to the following period
+### IMP-001 (formerly BUD-004) — Quicken Importer
+
+Status: Integrity iteration implemented; final cleanup/checkpoint pending.
+
+Implemented and verified:
+- Database uniqueness for transaction identity, including seq
+  and transactions without a category.
+- Duplicate identities detected before dictionary construction.
+- Atomic reconciliation, posting, and validation.
+- Serialized imports.
+- Database read-back verification before commit.
+- Footer arithmetic and inflow/outflow/net validation.
+- Beginning and closing balance validation across all Budget accounts.
+- Visible balance-validation results.
+- 26 passing automated tests.
+- Full and Current Period reports checked against Quicken.
+
+Remaining:
+- Replace temporary prints with configured diagnostic logging.
+- Complete Git checkpoint.
+- Broader display and handling improvements under Budget Manager.
+- Explicit support and tests for legitimately empty reports.
+- Automated coverage for additional malformed-file cases.
+
+Known limitations:
+- Original intermittent duplicate-insertion cause remains unresolved.
+- Balance validation assumes the report includes all Budget accounts.
+- The supplied Quicken export contains no independent transaction count.
+
+### USR-001 Add Read-Only-Budget Manager Access
 
 ## Decisions needed
 
@@ -39,7 +53,7 @@
 
 - Show all transactions matching the filters, or only the amounts allocated to that particular budget? A transaction may be partially allocated.
     - Open a Transaction Form (TXN-001) with filter set to either Account or Catgeory depending on row type clicked.
-    - Transaction Form will reflect full value of each Transaction, not adjusted or adpated to Budget row. 
+    - Transaction Form will reflect full value of each Transaction, not adjusted or adpated to Budget row.
 
 **Status:** Decided — display full transaction amounts.
 
@@ -57,7 +71,7 @@
 
 - Should refresh retain current settings, while a fresh tab loads saved defaults? This preserves our existing refresh behavior.
     - Yes. We should retain within a session whatever configuration or defaults has been applied by the user. A new session to begin with the defined defaults.
-    - Questions: 
+    - Questions:
         - Should this be referred to as "deafults" or "configuration"?
         - What exactly qualifies as a "new session"?
 
@@ -92,31 +106,31 @@
     - Add a Success/Failure message when budgets are created, update or deleted
 - Add backdating warning
     - Add a warning prompt if budgets are backdated
-    - No prompt if past budget is updated, but due date is not changed 
+    - No prompt if past budget is updated, but due date is not changed
 - Fix Account Balances
     - Need to change current driver from budgets to details to gain access to individual budgets
-    - Need to add Actual/Difference to Balance rows.  
-    - Running Total needs to reflect Current Account Balance summed with        
-        - Difference rather then Amount 
-        - Add Unbudgeted section 
-- Fix Selector to top of screen 
-- Add phantom controls 
+    - Need to add Actual/Difference to Balance rows.
+    - Running Total needs to reflect Current Account Balance summed with
+        - Difference rather then Amount
+        - Add Unbudgeted section
+- Fix Selector to top of screen
+- Add phantom controls
     - Any activity ever in category
     - Any activity in current period
-    - None 
-- Add “current sort” to session properties 
-- Repair error  accountbalance when budget.accountid=None 
-    - File      "C:\Users\hdb47\OneDrive\Source\Budget\Django\budget\budget\services\account_balance.py", line 98, in <lambda> 
-    group["type_label"].casefold(), 
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
-    AttributeError: 'NoneType' object has no attribute 'casefold' 
+    - None
+- Add “current sort” to session properties
+- Repair error  accountbalance when budget.accountid=None
+    - File      "C:\Users\hdb47\OneDrive\Source\Budget\Django\budget\budget\services\account_balance.py", line 98, in <lambda>
+    group["type_label"].casefold(),
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    AttributeError: 'NoneType' object has no attribute 'casefold'
 
 ### TXN-001 - Transaction form
 
 - Provide a means to display the Transaction table
     - Account
     - Category
-    - Date 
+    - Date
         - Default - Current Period
         - Allow user to specify any date range
             - Current Period
@@ -127,7 +141,7 @@
     - Amount
     - Description
     - Memo
-    - Filters 
+    - Filters
         - Account
         - Category
         - Date
@@ -146,3 +160,16 @@
     - Upon click open a Transaction Modal
 
 
+
+### BUD-001 - Controls
+
+- Default Settings
+    - Reassign current Settings as Default Settings
+        - New session loads Default Settings from Configuration
+    - Add budget-manager configuration properties
+    - Add a default scheme setting to replace schemes.first() during initial selection.
+- Current Settings
+    - Always on
+        - Provide a collapse option
+    - Radio buttons and Dropdowns on left side margin
+        - Could also look at top row margin below Options menu

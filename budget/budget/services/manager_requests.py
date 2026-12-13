@@ -1,10 +1,27 @@
 # budget/services/manager_requests.py
 
 from calendar import monthrange
+from copy import deepcopy
 from datetime import date
 
 from django.utils import timezone
 from django.utils.dateparse import parse_date
+
+from budget.models import (
+    BudgetManagerConfiguration,
+    default_manager_settings,
+)
+
+
+def get_manager_configuration(request):
+    if not hasattr(request, "_manager_configuration"):
+        request._manager_configuration = (
+            BudgetManagerConfiguration.objects
+            .filter(user=request.user)
+            .first()
+        )
+
+    return request._manager_configuration
 
 def get_manager_requests(request):
     return {
@@ -29,9 +46,18 @@ def get_manager_view(request):
     return manager_view
 
 def get_selected(request):
+    selected_scheme = request.GET.get("scheme")
+    selected_period = request.GET.get("period")
+
+    if not selected_scheme and not selected_period:
+        configuration = get_manager_configuration(request)
+
+        if configuration is not None:
+            selected_scheme = configuration.default_scheme_id
+
     return {
-        "selected_scheme": request.GET.get("scheme"),
-        "selected_period": request.GET.get("period"),
+        "selected_scheme": selected_scheme,
+        "selected_period": selected_period,
         "selected_date": request.GET.get("selected_date"),
     }
 
@@ -64,23 +90,35 @@ def get_manager_instance(request):
     except (ValueError, TypeError, AttributeError):
         return ""
 
+def get_saved_manager_defaults(request):
+    defaults = default_manager_settings()
+    configuration = get_manager_configuration(request)
+
+    if configuration is not None:
+        defaults.update(configuration.default_settings)
+
+    return deepcopy(defaults)
+
 def get_filtering(request):
     instance = get_manager_instance(request)
-    instances = request.session.get("manager_settings_by_instance", {})
-    saved = instances.get(instance, {})
-    return {
-        "accounts_with_budgets_only": saved.get(
-            "accounts_with_budgets_only", True
-        ),
-        "category_match": saved.get("category_match", ""),
-        "types": saved.get("types", ["P", "T"]),
-        "account_ids": saved.get("account_ids", None),
-        "include_closed_dates": saved.get("include_closed_dates", False),
-        "include_future": saved.get("include_future", True),
-        "phantoms": saved.get("phantoms", "all"),
-        "sticky_selector": saved.get("sticky_selector", True),
-        "sticky_headings": saved.get("sticky_headings", True),
-    }
+
+    instances = dict(
+        request.session.get("manager_settings_by_instance", {})
+    )
+
+    if instance and instance in instances:
+        return deepcopy({
+            **default_manager_settings(),
+            **instances[instance],
+        })
+
+    current = get_saved_manager_defaults(request)
+
+    if instance:
+        instances[instance] = current
+        request.session["manager_settings_by_instance"] = instances
+
+    return current
 
 def get_manager_modal(request):
     return {
@@ -120,16 +158,16 @@ def get_manager_other(request):
         "txn_period",
         "txn_budget",
     }
-    
+
     for key, value in request.GET.items():
         if key not in expected_keys:
             other[key] = value
-            
+
     return other
 
 def get_transaction_filters(
-    request, 
-    selector, 
+    request,
+    selector,
     starting_context=None
 ):
     defaults = {
@@ -173,7 +211,7 @@ def get_transaction_filters(
             "starting": starting,
             "current": dict(starting),
         }
-        
+
     current = {
         **defaults,
         **saved["current"],
@@ -329,5 +367,3 @@ def apply_transaction_dates(current, starting, params):
                 "must be on or before the Through date."
             )
         )
-
-

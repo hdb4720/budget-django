@@ -1,17 +1,9 @@
 {% extends "base.html" %}
 {% load static %}
-
 {% block content %}
-  <a 
-    href="{{ manager_return_url }}" 
-    class="btn btn-primary" 
-    hx-boost="false">
-    Return
-  </a>
   <div class="report">
     <!-- Report Title -->
     <h1>{{ title }}</h1>
-
     <!-- Summary Section -->
     <div class="report-summary">
       <h2>Summary</h2>
@@ -24,7 +16,6 @@
         <li><strong>Deleted:</strong> {{ result.summary.deleted }}</li>
       </ul>
     </div>
-
     <!-- Dry Run -->
     {% if result.dry_run %}
       <div class="info" style="margin-top: 1em;">
@@ -38,10 +29,56 @@
       {% if result.summary.inserted %}
         {% include "importer/_rows_table.html" with title="Inserted Rows" rows=result.rows_to_insert headers=insert_headers fields=insert_fields %}
       {% endif %}
-
       <!-- Deleted Rows -->
       {% if result.summary.deleted %}
         {% include "importer/_rows_table.html" with title="Deleted Rows" rows=result.rows_to_delete headers=delete_headers fields=delete_fields %}
+      {% endif %}
+    {% endif %}
+    {% if result.balance_validation %}
+      <h2>Balance Validation — Passed</h2>
+      <p>
+        Accounts included:
+        {{ result.balance_validation.account_count }}
+      </p>
+      <table class="table table-sm">
+        <thead>
+          <tr>
+            <th>Balance</th>
+            <th class="text-end">Quicken</th>
+            <th class="text-end">Budget</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Beginning balance</td>
+            <td class="text-end">
+              {{ result.report_totals.opening_balance|floatformat:2 }}
+            </td>
+            <td class="text-end">
+              {{ result.balance_validation.beginning_balance|floatformat:2 }}
+            </td>
+          </tr>
+          <tr>
+            <td>{{ result.balance_validation.closing_label }}</td>
+            <td class="text-end">
+              {{ result.report_totals.closing_balance|floatformat:2 }}
+            </td>
+            <td class="text-end">
+              {{ result.balance_validation.closing_balance|floatformat:2 }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      {% if result.dry_run %}
+        <p>
+          Closing balance is projected from the validated report.
+          No changes were written.
+        </p>
+      {% else %}
+        <p>
+          Closing balance was verified against database transactions
+          before committing the import.
+        </p>
       {% endif %}
     {% endif %}
   </div>
@@ -52,9 +89,7 @@
     >
     Return
   </a>
-  <a href="{% url 'admin:index' %}" class="button default">Return</a>
 {% endblock %}
-
 {% block scripts %}
   <!-- <script src="{% static 'budget/js/resizable-columns.js' %}"></script> -->
 {% endblock %}

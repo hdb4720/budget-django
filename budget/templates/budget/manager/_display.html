@@ -4,6 +4,9 @@
   <div id="manager-controls" class="manager-controls">
     {% include "period/_selector.html" %}
     {% include "budget/manager/_view_tabs.html" %}
+    {% if manager_view != "transactions" %}
+      {% include "budget/manager/_controls.html" %}
+    {% endif %}
   </div>
 
   {% if manager_view == "balance" %}

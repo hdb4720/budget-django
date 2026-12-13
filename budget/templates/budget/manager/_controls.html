@@ -1,0 +1,259 @@
+<details class="border rounded p-2 mb-3">
+  <summary class="fw-semibold">
+    Current controls
+  </summary>
+
+  <form
+    method="post"
+    action="{% url 'budget-manager' %}"
+    hx-post="{% url 'budget-manager' %}"
+    hx-swap="none"
+    class="row g-2 align-items-end mt-1"
+  >
+    {% csrf_token %}
+
+    <input type="hidden" name="action" value="controls">
+    <input type="hidden" name="scheme" value="{{ scheme.id }}">
+    <input type="hidden" name="period" value="{{ period.id }}">
+    <input type="hidden" name="selected_date" value="{{ selected_date|date:'Y-m-d' }}">
+
+    <div class="col-md-4">
+      <label
+        id="controls-account-label"
+        class="form-label"
+        for="controls-account-menu"
+      >
+        Accounts
+      </label>
+
+      <div class="dropdown">
+        <button
+          type="button"
+          id="controls-account-menu"
+          class="btn btn-sm btn-outline-secondary dropdown-toggle w-100 text-start"
+          data-bs-toggle="dropdown"
+          data-bs-auto-close="outside"
+          aria-expanded="false"
+        >
+          {% if filtering.account_ids == None %}
+            All accounts
+          {% elif not filtering.account_ids %}
+            No accounts selected
+          {% else %}
+            {{ filtering.account_ids|length }} selected
+          {% endif %}
+        </button>
+
+        <div
+          class="dropdown-menu p-3"
+          aria-labelledby="controls-account-menu"
+          style="min-width: 18rem; max-width: 90vw; max-height: 22rem; overflow-y: auto;"
+        >
+          <div class="d-flex gap-2 mb-2">
+            <button
+              type="button"
+              class="btn btn-sm btn-outline-secondary"
+              onclick="
+                  this.closest('.dropdown-menu')
+                  .querySelectorAll('input[name=account_ids]')
+                  .forEach(input => input.checked = true);
+              "
+            >
+              Select All
+            </button>
+
+            <button
+              type="button"
+              class="btn btn-sm btn-outline-secondary"
+              onclick="
+                this.closest('.dropdown-menu')
+                  .querySelectorAll('input[name=account_ids]')
+                  .forEach(input => input.checked = false);
+              "
+            >
+              Clear All
+            </button>
+          </div>
+
+          {% for account in accounts %}
+            {% with account_id=account.id|stringformat:"s" %}
+              <div class="form-check">
+                <input
+                  type="checkbox"
+                  id="controls-account-{{ account.id }}"
+                  name="account_ids"
+                  value="{{ account.id }}"
+                  class="form-check-input"
+                  {% if filtering.account_ids == None or account_id in filtering.account_ids %}checked{% endif %}
+                >
+                <label
+                  for="controls-account-{{ account.id }}"
+                  class="form-check-label"
+                >
+                  {{ account }}
+                </label>
+              </div>
+            {% endwith %}
+          {% endfor %}
+
+          <div class="form-check">
+            <input
+              type="checkbox"
+              id="controls-account-unassigned" name="account_ids" value="unassigned"
+              class="form-check-input"
+              {% if filtering.account_ids == None or "unassigned" in filtering.account_ids %}checked{% endif %}
+            >
+            <label
+              for="controls-account-unassigned"
+              class="form-check-label"
+            >
+              Unassigned
+            </label>
+          </div>
+
+          <div class="small text-muted mt-2">
+            Choose accounts, close this list, then press Apply.
+            The button shows the last applied selection.
+          </div>
+        </div>
+      </div>
+
+      <div class="form-check mt-2">
+        <input
+          type="checkbox"
+          id="controls-accounts-with-budgets"
+          name="accounts_with_budgets_only"
+          class="form-check-input" {% if filtering.accounts_with_budgets_only %}checked{% endif %}
+        >
+        <label
+          for="controls-accounts-with-budgets"
+          class="form-check-label"
+        >
+          Account Balances: only accounts with matching budgets
+        </label>
+      </div>
+    </div>
+
+    <div class="col-md-4">
+      <label for="controls-category" class="form-label">
+        Category match
+      </label>
+
+      <input type="text" id="controls-category" name="category_match" value="{{ filtering.category_match }}"
+        maxlength="200" class="form-control form-control-sm" placeholder="All categories; e.g. %Grocer%"
+        list="controls-category-options">
+
+      <datalist id="controls-category-options">
+        {% for category in categories %}
+          <option value="{{ category.full_path }}"></option>
+        {% endfor %}
+      </datalist>
+    </div>
+
+    <div class="col-md-4">
+      <label for="controls-type" class="form-label">
+        Budget type
+      </label>
+
+      <select
+        id="controls-type"
+        name="control_type"
+        class="form-select form-select-sm"
+      >
+        <option value="all" {% if filtering.types|length == 2 %}selected{% endif %}>
+          All types
+        </option>
+
+        <option value="P" {% if filtering.types|length == 1 and "P" in filtering.types %}selected{% endif %}>
+          Planned
+        </option>
+
+        <option value="T" {% if filtering.types|length == 1 and "T" in filtering.types %}selected{% endif %}>
+          Transient
+        </option>
+
+        <option value="none" {% if not filtering.types %}selected{% endif %}>
+          No types
+        </option>
+      </select>
+    </div>
+
+    <div class="col-md-5">
+      <label for="controls-phantoms" class="form-label">
+        Unbudgeted categories
+      </label>
+
+      <select
+        id="controls-phantoms"
+        name="phantoms"
+        class="form-select form-select-sm"
+      >
+        <option value="all" {% if filtering.phantoms == "all" %}selected{% endif %}>
+          Show all
+        </option>
+
+        <option value="active" {% if filtering.phantoms == "active" %}selected{% endif %}>
+          Only those with activity this period
+        </option>
+
+        <option value="none" {% if filtering.phantoms == "none" %}selected{% endif %}>
+          Hide all
+        </option>
+      </select>
+    </div>
+
+    <fieldset class="col-md-5">
+      <legend class="fs-6 mb-2">Future budgets</legend>
+
+      <div class="form-check form-check-inline">
+        <input
+          type="radio"
+          id="controls-future-yes"
+          name="include_future"
+          value="1"
+          class="form-check-input"
+          {% if filtering.include_future %}checked{% endif %}
+        >
+        <label for="controls-future-yes" class="form-check-label">
+          Include
+        </label>
+      </div>
+
+      <div class="form-check form-check-inline">
+        <input
+          type="radio"
+          id="controls-future-no"
+          name="include_future"
+          value="0"
+          class="form-check-input"
+          {% if not filtering.include_future %}checked{% endif %}>
+        <label for="controls-future-no" class="form-check-label">
+          Exclude
+        </label>
+      </div>
+    </fieldset>
+    <div class="col-md-2">
+      <button
+        type="submit"
+        class="btn btn-primary btn-sm"
+      >
+        Apply
+      </button>
+
+      <button
+        type="submit"
+        name="controls_action"
+        value="reset"
+        formnovalidate class="btn btn-outline-secondary btn-sm"
+      >
+        Reset to saved defaults
+      </button>
+    </div>
+
+    <div class="col-12 small text-muted">
+      Changes apply to this Budget Manager window.
+      Category patterns: % matches any number of characters;
+      _ matches one character. Blank includes all categories.
+    </div>
+  </form>
+</details>

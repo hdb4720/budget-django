@@ -1,38 +1,79 @@
-<form 
-  method="post" 
-  action="{% url 'budget-manager' %}" 
-  hx-post="{% url 'budget-manager' %}" 
-  hx-swap="none"
+<form
+  method="post"
+  action="{% url 'budget-manager' %}"
+  hx-post="{% url 'budget-manager' %}"
+  hx-target="#detail-modal-content"
+  hx-swap="innerHTML"
 >
   {% csrf_token %}
-  <input type="hidden" name="action" value="settings">
+  <input type="hidden" name="action" value="configuration">
   <input type="hidden" name="scheme" value="{{ scheme.id }}">
   <input type="hidden" name="period" value="{{ period.id }}">
   <input type="hidden" name="selected_date" value="{{ selected_date|date:'Y-m-d' }}">
   <div class="modal-header">
     <h5 class="modal-title" id="detailModalLabel">
-      Budget Manager Settings
+      Budget Manager Configuration
     </h5>
-    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+    <div class="small text-muted ms-auto me-3 text-end">
+      Signed in as: <strong>{{ request.user.get_username }}</strong>
+    </div>
+    <button
+      type="button"
+      class="btn-close"
+      data-bs-dismiss="modal"
+      aria-label="Close"
+    >
+    </button>
   </div>
   <div class="modal-body">
+    <p class="text-muted">
+      These are your saved defaults for new Budget Manager tabs.
+      Saving alone leaves the current tab's settings unchanged.
+    </p>
+
+    {% if configuration_form.errors %}
+      <div class="alert alert-danger" role="alert">
+        {% for field in configuration_form %}
+          {% for error in field.errors %}
+            <div>{{ field.label }}: {{ error }}</div>
+          {% endfor %}
+        {% endfor %}
+
+        {% for error in configuration_form.non_field_errors %}
+          <div>{{ error }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="mb-3">
+      <label for="{{ configuration_form.default_scheme.id_for_label }}" class="form-label">
+        Default scheme
+      </label>
+
+      {{ configuration_form.default_scheme }}
+
+      <div class="form-text">
+        Used on initial entry when no scheme or period is supplied.
+      </div>
+    </div>
+
     <fieldset class="mb-4">
-      <legend 
+      <legend
         class="fs-6 fw-bold"
         >
         Display
       </legend>
       <div class="form-check"
         >
-        <input 
-          class="form-check-input" 
-          type="checkbox" 
-          id="settings-sticky-selector" 
+        <input
+          class="form-check-input"
+          type="checkbox"
+          id="settings-sticky-selector"
           name="sticky_selector"
           {% if filtering.sticky_selector %}checked{% endif %}
         >
-        <label 
-          class="form-check-label" 
+        <label
+          class="form-check-label"
           for="settings-sticky-selector"
           >
           Keep selector and tabs visible
@@ -40,39 +81,39 @@
       </div>
       <div class="form-check"
         >
-        <input 
-          class="form-check-input" 
-          type="checkbox" 
-          id="settings-sticky-headings" 
+        <input
+          class="form-check-input"
+          type="checkbox"
+          id="settings-sticky-headings"
           name="sticky_headings"
           {% if filtering.sticky_headings %}checked{% endif %}
         >
-        <label 
-          class="form-check-label" 
+        <label
+          class="form-check-label"
           for="settings-sticky-headings"
           >
           Keep column headings visible
         </label>
       </div>
       <div>
-        <legend 
+        <legend
           class="fs-6 fw-bold"
           >
           Report filtering
         </legend>
         <div class="mb-3"
           >
-          <label 
-            class="form-label" 
+          <label
+            class="form-label"
             for="settings-category"
             >
             Category match
           </label>
-          <input 
-            class="form-control" 
-            type="text" 
-            id="settings-category" 
-            name="category_match" 
+          <input
+            class="form-control"
+            type="text"
+            id="settings-category"
+            name="category_match"
             maxlength="200"
             value="{{ filtering.category_match }}"
           >
@@ -83,37 +124,37 @@
         </div>
         <div class="mb-3"
           >
-          <div 
+          <div
             class="fw-semibold mb-1">Budget types
           </div>
           <div class="form-check form-check-inline"
             >
-            <input 
-              class="form-check-input" 
-              type="checkbox" 
-              id="settings-planned" 
-              name="types" 
+            <input
+              class="form-check-input"
+              type="checkbox"
+              id="settings-planned"
+              name="types"
               value="P"
               {% if "P" in filtering.types %}checked{% endif %}
             >
-            <label 
-              class="form-check-label" 
+            <label
+              class="form-check-label"
               for="settings-planned"
               >
               Planned
             </label>
           </div>
           <div class="form-check form-check-inline">
-            <input 
-              class="form-check-input" 
-              type="checkbox" 
-              id="settings-transient" 
-              name="types" 
+            <input
+              class="form-check-input"
+              type="checkbox"
+              id="settings-transient"
+              name="types"
               value="T"
               {% if "T" in filtering.types %}checked{% endif %}
             >
-            <label 
-              class="form-check-label" 
+            <label
+              class="form-check-label"
               for="settings-transient"
               >
               Transient
@@ -122,17 +163,17 @@
         </div>
         <div class="mb-3"
           >
-          <div 
+          <div
             class="fw-semibold mb-1"
             >
             Accounts
           </div>
-          <div 
+          <div
             class="d-flex gap-2 mb-2"
             >
-            <button 
-              type="button" 
-              class="btn btn-sm btn-outline-secondary" 
+            <button
+              type="button"
+              class="btn btn-sm btn-outline-secondary"
               onclick="
                 this.form.querySelectorAll('input[name=account_ids]')
                   .forEach(input => input.checked = true);
@@ -140,9 +181,9 @@
               >
               Select All
             </button>
-            <button 
-              type="button" 
-              class="btn btn-sm btn-outline-secondary" 
+            <button
+              type="button"
+              class="btn btn-sm btn-outline-secondary"
               onclick="
                 this.form.querySelectorAll('input[name=account_ids]')
                   .forEach(input => input.checked = false);
@@ -154,16 +195,16 @@
           {% for account in accounts %}
             {% with account_id=account.id|stringformat:"s" %}
               <div class="form-check">
-                <input 
-                  class="form-check-input" 
-                  type="checkbox" 
-                  id="settings-account-{{ account.id }}" 
+                <input
+                  class="form-check-input"
+                  type="checkbox"
+                  id="settings-account-{{ account.id }}"
                   name="account_ids"
                   value="{{ account.id }}"
                   {% if filtering.account_ids == None or account_id in filtering.account_ids %}checked{% endif %}
                 >
-                <label 
-                  class="form-check-label" 
+                <label
+                  class="form-check-label"
                   for="settings-account-{{ account.id }}"
                   >
                   {{ account.short_name }} — {{ account.name }}
@@ -171,105 +212,105 @@
               </div>
             {% endwith %}
           {% endfor %}
-          <div 
+          <div
             class="form-check"
             >
-            <input 
-              class="form-check-input" 
-              type="checkbox" 
-              id="settings-unassigned" 
-              name="account_ids" 
+            <input
+              class="form-check-input"
+              type="checkbox"
+              id="settings-unassigned"
+              name="account_ids"
               value="unassigned"
               {% if filtering.account_ids == None or "unassigned" in filtering.account_ids %}checked{% endif %}
             >
-            <label 
-              class="form-check-label" 
+            <label
+              class="form-check-label"
               for="settings-unassigned"
               >
               Unassigned
             </label>
           </div>
           <div class="form-check">
-            <input 
-              class="form-check-input" 
-              type="checkbox" 
-              id="settings-accounts-with-budgets" 
+            <input
+              class="form-check-input"
+              type="checkbox"
+              id="settings-accounts-with-budgets"
               name="accounts_with_budgets_only"
               {% if filtering.accounts_with_budgets_only %}checked{% endif %}
             >
-            <label 
-              class="form-check-label" 
+            <label
+              class="form-check-label"
               for="settings-accounts-with-budgets"
               >
               Account Balances: only show accounts with matching budgets
             </label>
           </div>
-          <div 
+          <div
             class="form-check"
             >
-            <input 
-              class="form-check-input" 
-              type="checkbox" 
-              id="settings-closed-dates" 
+            <input
+              class="form-check-input"
+              type="checkbox"
+              id="settings-closed-dates"
               name="include_closed_dates"
               {% if filtering.include_closed_dates %}checked{% endif %}
             >
-            <label 
-              class="form-check-label" 
+            <label
+              class="form-check-label"
               for="settings-closed-dates"
               >
               Account Balances: include closed dates
             </label>
           </div>
         </div>
-        <div 
+        <div
           class="mb-3"
           >
-          <div 
+          <div
             class="fw-semibold mb-1"
             >
             Other
           </div>
-            <div 
+            <div
               class="form-check form-check-inline"
               >
-              <input 
-                class="form-check-input" 
-                type="checkbox" 
-                id="settings-future" 
+              <input
+                class="form-check-input"
+                type="checkbox"
+                id="settings-future"
                 name="include_future"
                 {% if filtering.include_future %}checked{% endif %}
               >
-              <label 
-                class="form-check-label" 
+              <label
+                class="form-check-label"
                 for="settings-future"
                 >
                 Include budgets after the selected period
               </label>
             </div>
             <div>
-              <label 
-                class="form-label" 
+              <label
+                class="form-label"
                 for="settings-phantoms"
                 >
                 Unbudgeted categories
               </label>
-              <select 
-                class="form-select" 
-                id="settings-phantoms" 
+              <select
+                class="form-select"
+                id="settings-phantoms"
                 name="phantoms"
                 >
-                <option 
+                <option
                   value="all" {% if filtering.phantoms == "all" %}selected{% endif %}
                   >
                   Show all
                 </option>
-                <option 
+                <option
                   value="active" {% if filtering.phantoms == "active" %}selected{% endif %}
                   >
                   Show only those with activity this period
                 </option>
-                <option 
+                <option
                   value="none" {% if filtering.phantoms == "none" %}selected{% endif %}
                   >
                   Hide all
@@ -281,35 +322,46 @@
       </div>
     </fieldset>
   </div>
-  <div 
-    class="modal-footer flex-nowrap"
-    >
-    <button 
-      type="button" 
-      class="btn btn-outline-secondary me-auto" 
+  <div class="modal-footer">
+    <button
+      type="button"
+      class="btn btn-outline-secondary me-auto"
       onclick="
-          const form = this.form;
-          form.querySelectorAll('input[type=checkbox]').forEach(
-            input => input.checked = true
-          );
-          form.elements.category_match.value = '';
-          form.elements.phantoms.value = 'all';
-          form.elements.include_closed_dates.checked = false;
-        "
-        >
-      Reset to Defaults
+        const form = this.form;
+        form.querySelectorAll('input[type=checkbox]').forEach(
+          input => input.checked = true
+        );
+        form.elements.category_match.value = '';
+        form.elements.phantoms.value = 'all';
+        form.elements.include_closed_dates.checked = false;
+        form.elements.default_scheme.value = '';
+      "
+    >
+      Restore built-in defaults
     </button>
-    <button 
-      type="submit" 
+
+    <button
+      type="submit"
+      name="configuration_action"
+      value="save"
       class="btn btn-primary"
-      >
-      Apply
+    >
+      Save Configuration
     </button>
-    <button 
-      type="button" 
-      class="btn btn-secondary" 
+
+    <button
+      type="submit"
+      name="configuration_action"
+      value="apply"
+      class="btn btn-outline-primary">
+      Save and apply here
+    </button>
+
+    <button
+      type="button"
+      class="btn btn-secondary"
       data-bs-dismiss="modal"
-      >
+    >
       Cancel
     </button>
   </div>

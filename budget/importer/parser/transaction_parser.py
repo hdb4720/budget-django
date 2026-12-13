@@ -3,8 +3,12 @@ import pandas as pd
 from datetime import datetime
 from decimal import Decimal
 
+from budget.importer.parser.report_validation import (
+    validate_report_totals,
+)
 
-def parse_excel(file, layout):
+
+def parse_excel(file, layout, *, include_totals=False):
     """
     Generic layout-driven Excel parser.
     Returns:
@@ -56,12 +60,6 @@ def parse_excel(file, layout):
     df_detail.columns = df_header
 
     # -----------------------------------------------------
-    # Extract beginning andf ending balances
-    # -----------------------------------------------------
-    df_beginning_balance = df_raw.iloc[df_detail_row-1, 1] if df_detail_row is not None else None
-    df_ending_balance = df_raw.loc[df_raw.iloc[:, 1].notna(), df_raw.columns[1]].iloc[-1]
-    
-    # -----------------------------------------------------
     # Normalize column names
     # -----------------------------------------------------
     df_detail.columns = normalize_columns(df_detail.columns, layout)
@@ -83,7 +81,19 @@ def parse_excel(file, layout):
     # -----------------------------------------------------
     df_rows = build_transactions(df_detail, layout)
 
+    report_totals = validate_report_totals(
+        df_raw,
+        layout,
+        df_rows,
+    )
+
+    if include_totals:
+        return df_rows, df_start, df_end, report_totals
+
     return df_rows, df_start, df_end
+
+
+
 
 
 def parse_date_range(date_text, layout):

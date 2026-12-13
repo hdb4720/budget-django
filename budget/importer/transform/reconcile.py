@@ -32,7 +32,7 @@ def reconcile(
 def build_uid_db(row):
     return (
         row.account.name,
-        row.category.full_path,
+        row.category.full_path if row.category_id is not None else None,
         row.trn_date,
         row.description,
         row.memo or "",

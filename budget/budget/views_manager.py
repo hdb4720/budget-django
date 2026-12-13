@@ -5,8 +5,8 @@ from urllib.parse import urlencode
 from django.contrib import admin, messages
 from django.contrib.auth.views import redirect_to_login
 from django.http import (
-    Http404, 
-    HttpResponse, 
+    Http404,
+    HttpResponse,
     HttpResponseForbidden
 )
 from django.shortcuts import get_object_or_404, render
@@ -22,6 +22,8 @@ from budget.models import (
     Budget,
     Period,
 )
+from budget.budget.configuration_forms import ManagerConfigurationForm
+from budget.models import BudgetManagerConfiguration
 
 from budget.period.period_selector import get_period_selector
 from budget.budget.services.manager_context import get_manager_context
@@ -30,8 +32,10 @@ from budget.budget.services.manager_requests import (
     get_manager_requests,
     get_manager_instance,
     get_transaction_filters,
+    get_filtering,
+    get_manager_configuration,
+    get_saved_manager_defaults,
 )
-from budget.budget.services.tools.sandbox import sandbox
 
 
 class BudgetManagerView(View):
@@ -78,13 +82,13 @@ class BudgetManagerView(View):
         manager_requests = get_manager_requests(request)
         respond_to = manager_requests["respond_to"]
         selector = get_period_selector(manager_requests["selected"])
-        
+
         self._sync_backdate_selection(
             request,
             selector["scheme"].id,
             selector["period"].id,
         )
-        
+
         transaction_filters = None
         if (
             manager_requests["manager_view"] == "transactions"
@@ -158,7 +162,7 @@ class BudgetManagerView(View):
                         transaction_period.end_date.isoformat()
                     ),
                 })
- 
+
             transaction_filters = get_transaction_filters(
                 request,
                 selector,
@@ -179,7 +183,7 @@ class BudgetManagerView(View):
             request.session["manager_view"] = (
                 manager_requests["manager_view"]
             )
-        
+
         manager_modal_return = {}
         if respond_to == "details":
             manager_modal_return = get_detail_row(
@@ -202,7 +206,7 @@ class BudgetManagerView(View):
                     manager_modal,
                     manager_context["manager"],
                 )
-                
+
         elif respond_to == "selection":
             manager_modal_return = get_detail_row(
                 respond_to,
@@ -240,17 +244,27 @@ class BudgetManagerView(View):
             **manager_modal_return,
             "importer_url": importer_url,
         }
-        
-        # breakpoint()
-        # # Sandbox
-        # sandbox(context)
-        
 
         if respond_to == "settings":
+            configuration = get_manager_configuration(request)
+
+            form = ManagerConfigurationForm(initial={
+                **get_saved_manager_defaults(request),
+                "default_scheme": (
+                    configuration.default_scheme_id
+                    if configuration is not None
+                    else None
+                ),
+            })
+
             return render(
                 request,
                 "budget/manager/_settings_modal.html",
-                context,
+                {
+                    **context,
+                    "configuration_form": form,
+                    "filtering": self._configuration_filtering(form),
+                },
             )
 
         if respond_to == "display":
@@ -259,7 +273,7 @@ class BudgetManagerView(View):
                 "budget/manager/_display.html",
                 context,
             )
-            
+
             query_string = urlencode({
                 "scheme": selector["scheme"].id,
                 "period": selector["period"].id,
@@ -273,32 +287,34 @@ class BudgetManagerView(View):
                 "sort_field": manager_requests["sorting"]["sort_field"],
                 "sort_direction": manager_requests["sorting"]["sort_direction"],
             })
-            
+
             response["HX-Push-Url"] = (
                 f"{reverse('budget-manager')}?{query_string}"
             )
-            
+
             return response
 
         elif respond_to == "selector":
             return render(request, "period/_selector.html", context)
-        
+
         elif respond_to == "table":
             return render(request, "budget/manager/_table.html", context)
-        
+
         elif respond_to == "details":
             return render(request, "budget/manager/_details_modal.html", context)
-        
+
         elif respond_to == "selection":
             return render(request, "budget/manager/_selection_modal.html", context)
-        
+
         else:
             return render(request, self.template_name, context)
 
     def post(self, request):
+        if request.POST.get("action") == "configuration":
+            return self._save_configuration(request)
 
-        if request.POST.get("action") == "settings":
-            return self._save_settings(request)
+        if request.POST.get("action") == "controls":
+            return self._save_controls(request)
 
         try:
             manager_budget_id = int(
@@ -306,7 +322,7 @@ class BudgetManagerView(View):
             )
         except (TypeError, ValueError):
             raise Http404("Invalid budget identifier.")
-        
+
         action = request.POST.get("action")
         if action == "delete":
             if manager_budget_id == 0:
@@ -325,29 +341,29 @@ class BudgetManagerView(View):
                 f"Budget {deleted_budget_id} deleted successfully.",
             )
             return self._redirect_to_manager(request)
-        
+
         if action == "create":
             budget = None
-        
+
         elif action == "update":
             if manager_budget_id == 0:
                 raise Http404(
                     "A phantom budget cannot be updated."
                 )
-        
+
             budget = get_object_or_404(
                 Budget,
                 id=manager_budget_id,
             )
-        
+
         else:
             return HttpResponse(
                 "Invalid budget action.",
                 status=400,
             )
-        
+
         original_due_date = budget.due_date if budget else None
-        
+
         budget_form = BudgetForm(
             request.POST,
             instance=budget,
@@ -370,26 +386,26 @@ class BudgetManagerView(View):
             request.POST.get("scheme", ""),
             request.POST.get("period", ""),
         )
-        
+
         warning_suppressed = (
             request.session.get("backdate_warning_exemption")
             == selection
         )
-        
+
         due_date = budget_form.cleaned_data["due_date"]
-        
+
         is_backdated = (
             due_date is not None
             and due_date < timezone.localdate()
         )
-        
+
         date_needs_warning = (
             action == "create"
             or due_date != original_due_date
         )
-        
+
         confirmed_date = request.POST.get("confirmed_backdate", "")
-        
+
         backdate_confirmed = (
             due_date is not None
             and confirmed_date == due_date.isoformat()
@@ -422,9 +438,9 @@ class BudgetManagerView(View):
             and request.POST.get("suppress_backdate_warning") == "yes"
         ):
             request.session["backdate_warning_exemption"] = selection
-        
+
         operation = "created" if action == "create" else "updated"
-        
+
         messages.success(
             request,
             f"Budget {saved_budget.id} {operation} successfully. "
@@ -432,7 +448,7 @@ class BudgetManagerView(View):
             if saved_budget.due_date
             else f"Budget {saved_budget.id} {operation} successfully.",
         )
-        
+
         print("=" * 50)
         print(
             f"Saved Budget {saved_budget.id}: "
@@ -482,7 +498,7 @@ class BudgetManagerView(View):
             request.session.pop("backdate_warning_exemption", None)
             request.session["backdate_selection"] = selection
 
-        return selection    
+        return selection
 
     def _selection_context(self, request, budget_form):
         selector = get_period_selector({
@@ -516,47 +532,161 @@ class BudgetManagerView(View):
             **modal_context,
             "budget_form": budget_form,
         }
-        
 
-    def _save_settings(self, request):
+    def _configuration_filtering(self, form):
+        names = (
+            "category_match",
+            "types",
+            "account_ids",
+            "phantoms",
+            "accounts_with_budgets_only",
+            "include_closed_dates",
+            "include_future",
+            "sticky_selector",
+            "sticky_headings",
+        )
+
+        return {
+            name: form[name].value()
+            for name in names
+        }
+
+    def _save_configuration(self, request):
+        form = ManagerConfigurationForm(request.POST)
+        valid = form.is_valid()
+
+        mode = request.POST.get("configuration_action", "save")
+
+        if mode not in ("save", "apply"):
+            form.add_error(None, "Choose a valid save action.")
+            valid = False
+
+        if not get_manager_instance(request):
+            form.add_error(
+                None,
+                "This window could not be identified. "
+                "Reload Budget Manager and try again.",
+            )
+            valid = False
+
+        if not valid:
+            return render(
+                request,
+                "budget/manager/_settings_modal.html",
+                {
+                    "configuration_form": form,
+                    "filtering": self._configuration_filtering(form),
+                    "accounts": Account.objects.order_by("short_name"),
+                    "scheme": {"id": request.POST.get("scheme", "")},
+                    "period": {"id": request.POST.get("period", "")},
+                    "selected_date": parse_date(
+                        request.POST.get("selected_date", "")
+                    ),
+                },
+            )
+
+        # Preserve this tab's settings before changing saved defaults.
+        current_settings = get_filtering(request)
+        saved_settings = form.get_settings()
+
+        BudgetManagerConfiguration.objects.update_or_create(
+            user=request.user,
+            defaults={
+                "default_scheme": form.cleaned_data["default_scheme"],
+                "default_settings": saved_settings,
+            },
+        )
+
+        if mode == "apply":
+            messages.success(
+                request,
+                "Configuration saved and applied to this tab.",
+            )
+            settings_to_apply = saved_settings
+        else:
+            messages.success(
+                request,
+                "Configuration saved. This tab's settings were retained.",
+            )
+            settings_to_apply = current_settings
+
+        return self._store_manager_settings(
+            request,
+            settings_to_apply,
+        )
+
+    def _save_controls(self, request):
+        if request.POST.get("controls_action") == "reset":
+            messages.success(
+                request,
+                "Saved defaults applied to this tab.",
+            )
+            return self._store_manager_settings(
+                request,
+                get_saved_manager_defaults(request),
+            )
+
+        settings = dict(get_filtering(request))
+
+        type_choice = request.POST.get("control_type", "all")
+        phantoms = request.POST.get("phantoms", "all")
+        include_future = request.POST.get("include_future", "1")
+
+        type_choices = {
+            "all": ["P", "T"],
+            "P": ["P"],
+            "T": ["T"],
+            "none": [],
+        }
+
+        if (
+            type_choice not in type_choices
+            or phantoms not in ("all", "active", "none")
+            or include_future not in ("0", "1")
+        ):
+            return HttpResponse(
+                "An invalid control option was selected.",
+                status=400,
+            )
+
         valid_account_ids = {
             str(account_id)
-            for account_id in Account.objects.values_list("id", flat=True)
+            for account_id in Account.objects.values_list(
+                "id", flat=True
+            )
         }
         valid_account_ids.add("unassigned")
 
-        account_ids = sorted({
-            value
-            for value in request.POST.getlist("account_ids")
-            if value in valid_account_ids
-        })
+        selected_account_ids = set(
+            request.POST.getlist("account_ids")
+        )
 
-        types = [
-            value
-            for value in ("P", "T")
-            if value in request.POST.getlist("types")
-        ]
+        if not selected_account_ids.issubset(valid_account_ids):
+            return HttpResponse(
+                "A selected account is not valid.",
+                status=400,
+            )
 
-        phantoms = request.POST.get("phantoms", "all")
-        if phantoms not in ("all", "active", "none"):
-            phantoms = "all"
-
-        settings = {
-            "category_match": request.POST.get(
-                "category_match", ""
-            ).strip()[:200],
-            "types": types,
-            "account_ids": account_ids,
+        settings.update({
+            "account_ids": (
+                None
+                if selected_account_ids == valid_account_ids
+                else sorted(selected_account_ids)
+            ),
             "accounts_with_budgets_only": (
                 "accounts_with_budgets_only" in request.POST
             ),
-            "include_closed_dates": "include_closed_dates" in request.POST,
-            "include_future": "include_future" in request.POST,
+            "category_match": request.POST.get(
+                "category_match", ""
+            ).strip()[:200],
+            "types": type_choices[type_choice],
             "phantoms": phantoms,
-            "sticky_selector": "sticky_selector" in request.POST,
-            "sticky_headings": "sticky_headings" in request.POST,
-        }
+            "include_future": include_future == "1",
+        })
 
+        return self._store_manager_settings(request, settings)
+
+    def _store_manager_settings(self, request, settings):
         instance = get_manager_instance(request)
 
         if not instance:
@@ -591,4 +721,3 @@ class BudgetManagerView(View):
             f"{reverse('budget-manager')}?{query_string}"
         )
         return response
-

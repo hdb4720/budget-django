@@ -133,4 +133,30 @@ EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD")
 
 DEFAULT_FROM_EMAIL = f"Budget System <{EMAIL_HOST_USER}>"
 
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "importer": {
+            "format": (
+                "{asctime} {levelname} {name} "
+                "pid={process} thread={thread} {message}"
+            ),
+            "style": "{",
+        },
+    },
+    "handlers": {
+        "importer_console": {
+            "class": "logging.StreamHandler",
+            "formatter": "importer",
+        },
+    },
+    "loggers": {
+        "budget.importer": {
+            "handlers": ["importer_console"],
+            "level": "INFO",
+            "propagate": False,
+        },
+    },
+}
 

@@ -3,8 +3,9 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from django.db import models
+from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.contrib.postgres.fields import JSONField  
+from django.contrib.postgres.fields import JSONField
 from django.utils import timezone
 
 
@@ -68,15 +69,15 @@ class Category(models.Model):
 
 class Transaction(models.Model):
     account = models.ForeignKey(
-        Account, 
-        on_delete=models.PROTECT, 
+        Account,
+        on_delete=models.PROTECT,
         related_name='transactions',
     )
     category = models.ForeignKey(
-        Category, 
-        on_delete=models.PROTECT, 
-        related_name='transactions', 
-        null=True, 
+        Category,
+        on_delete=models.PROTECT,
+        related_name='transactions',
+        null=True,
         blank=True,
     )
     trn_date = models.DateField()
@@ -88,11 +89,28 @@ class Transaction(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
-    objects = TransactionQuerySet.as_manager()    
-    
-    
+    objects = TransactionQuerySet.as_manager()
+
+
     class Meta:
         ordering = ['-trn_date']
+
+        constraints = [
+            models.UniqueConstraint(
+                fields=[
+                    "account",
+                    "category",
+                    "trn_date",
+                    "description",
+                    "memo",
+                    "amount",
+                    "seq",
+                ],
+                name="transaction_identity_unique",
+                nulls_distinct=False,
+            ),
+        ]
+
 
     def __str__(self):
         return f"{self.trn_date} - {self.description} - {self.category} - {self.amount}"
@@ -111,15 +129,14 @@ class Transaction(models.Model):
             return "TRANSFER"
 
         return "NORMAL"
-    
+
     @property
     def is_transfer(self):
         """
         Return True if the transaction is a TRANSFER; otherwise return False.
         """
         return self.trn_type == "TRANSFER"
-    
-    
+
 
 class Budget(models.Model):
 
@@ -128,9 +145,9 @@ class Budget(models.Model):
         TRANSIENT = "T", "Transient"  # A dated spending intention
 
     category = models.ForeignKey(
-        Category, 
-        on_delete=models.PROTECT, 
-        related_name='budgets', 
+        Category,
+        on_delete=models.PROTECT,
+        related_name='budgets',
     )
 
     # For PLANNED: the due date of the obligation
@@ -143,20 +160,20 @@ class Budget(models.Model):
         max_length=20,
         choices=BudgetType.choices,
     )
-    
+
     # Optional: which account is expected to satisfy this budget
     account = models.ForeignKey(
-        Account, 
-        on_delete=models.PROTECT, 
+        Account,
+        on_delete=models.PROTECT,
         related_name='budgets',
-        null=True, 
+        null=True,
         blank=True,
     )
 
-    notes = models.TextField(blank=True, null=True) 
+    notes = models.TextField(blank=True, null=True)
 
     created_at = models.DateTimeField(
-        default=timezone.now, 
+        default=timezone.now,
         editable=False,
         null=False,
         blank=True,
@@ -173,11 +190,34 @@ class Budget(models.Model):
         ordering = ["due_date", "category__full_path"]
 
 
+class BudgetTransfer(models.Model):
+    withdrawal = models.OneToOneField(
+        Budget,
+        on_delete=models.PROTECT,
+        related_name="transfer_as_withdrawal",
+    )
+    deposit = models.OneToOneField(
+        Budget,
+        on_delete=models.PROTECT,
+        related_name="transfer_as_deposit",
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return (
+            f"Transfer {self.pk}: "
+            f"Budget {self.withdrawal_id} → "
+            f"Budget {self.deposit_id}"
+        )
+
+
 class PeriodScheme(models.Model):
     """
     PeriodScheme Model
-    This model represents a scheme for defining periodic intervals with various types of rules. 
-    It supports multiple scheme types such as WEEKLY, MONTHLY, SEMIMONTHLY, and NTH_WEEKDAY, 
+    This model represents a scheme for defining periodic intervals with various types of rules.
+    It supports multiple scheme types such as WEEKLY, MONTHLY, SEMIMONTHLY, and NTH_WEEKDAY,
     each with its own specific configuration fields.
     Attributes:
         SCHEME_TYPES (list): Choices for the type of period scheme.
@@ -230,7 +270,7 @@ class PeriodScheme(models.Model):
         blank=True,
         help_text="Number of months between periods (1 = monthly, 3 = quarterly, etc.)"
     )
-    
+
     # SEMIMONTHLY
     cut_day = models.PositiveSmallIntegerField(
         null=True,
@@ -326,7 +366,7 @@ class PeriodScheme(models.Model):
         self.full_clean()
 
         super().save(*args, **kwargs)
-                
+
 
     def __str__(self):
         return self.name
@@ -395,9 +435,9 @@ class PeriodSummary(models.Model):
         db_constraint=False,
         related_name="+",
     )
-    
+
     scheme_name = models.CharField(
-    max_length=100, 
+    max_length=100,
     unique=True
     )
 
@@ -408,11 +448,11 @@ class PeriodSummary(models.Model):
         db_constraint=False,
         related_name="+",
     )
-    
+
     period_label = models.CharField(
         max_length=100
     )
-    
+
     period_end = models.DateField()
 
     category = models.ForeignKey(
@@ -422,11 +462,11 @@ class PeriodSummary(models.Model):
         db_constraint=False,
         related_name="+",
     )
-    
+
     full_path = models.CharField()
 
     amount = models.DecimalField(
-        max_digits=10, 
+        max_digits=10,
         decimal_places=2
 )
 
@@ -434,3 +474,41 @@ class PeriodSummary(models.Model):
         managed = False
         db_table = "budget_periodsummary"
 
+
+def default_manager_settings():
+    return {
+        "accounts_with_budgets_only": True,
+        "category_match": "",
+        "types": ["P", "T"],
+        "account_ids": None,
+        "include_closed_dates": False,
+        "include_future": True,
+        "phantoms": "all",
+        "sticky_selector": True,
+        "sticky_headings": True,
+    }
+
+
+class BudgetManagerConfiguration(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="budget_manager_configuration",
+    )
+
+    default_scheme = models.ForeignKey(
+        PeriodScheme,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+
+    default_settings = models.JSONField(
+        default=default_manager_settings,
+    )
+
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Budget Manager configuration for {self.user}"

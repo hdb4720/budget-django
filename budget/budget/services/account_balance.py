@@ -149,6 +149,14 @@ def build_balances(accounts, transactions, details):
         running_total = ZERO
         running_balance = account_group["current_balance"]
 
+        minimum_balance = running_balance
+        currently_negative = (
+            running_balance is not None
+            and running_balance < ZERO
+        )
+        has_negative_balance = currently_negative
+        first_negative_date = None
+
         for date_group in date_groups:
             type_groups = sorted(
                 date_group["types"].values(),
@@ -169,11 +177,23 @@ def build_balances(accounts, transactions, details):
                 for budget in type_group["budgets"]:
                     running_total += budget["difference"]
 
+                    budget["running_total"] = running_total
+                    budget["running_balance"] = running_balance
+
                     if running_balance is not None:
                         running_balance += budget["difference"]
 
-                    budget["running_total"] = running_total
-                    budget["running_balance"] = running_balance
+                        minimum_balance = min(
+                            minimum_balance,
+                            running_balance,
+                        )
+
+                        if (
+                            running_balance < ZERO
+                            and not has_negative_balance
+                        ):
+                            has_negative_balance = True
+                            first_negative_date = date_group["due_date"]
 
                 type_group["running_total"] = running_total
                 type_group["running_balance"] = running_balance
@@ -185,6 +205,10 @@ def build_balances(accounts, transactions, details):
         account_group["due_dates"] = date_groups
         account_group["running_total"] = running_total
         account_group["running_balance"] = running_balance
+        account_group["minimum_balance"] = minimum_balance
+        account_group["currently_negative"] = currently_negative
+        account_group["has_negative_balance"] = has_negative_balance
+        account_group["first_negative_date"] = first_negative_date
         balances.append(account_group)
 
     balances.sort(

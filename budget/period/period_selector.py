@@ -10,11 +10,18 @@ def get_period_selector(selected):
     selected_date = selected["selected_date"]
 
     schemes = PeriodScheme.objects.all()
-    if not selected_scheme:
-        scheme = schemes.first()
-    else:
+
+    if selected_scheme:
         scheme = schemes.get(id=selected_scheme)
-        
+    elif selected_period:
+        scheme_id = Period.objects.values_list(
+            "scheme_id",
+            flat=True,
+        ).get(id=selected_period)
+        scheme = schemes.get(id=scheme_id)
+    else:
+        scheme = schemes.first()
+
     periods = Period.objects.filter(
         scheme_id=scheme.id
         ).order_by("start_date")

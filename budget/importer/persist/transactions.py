@@ -1,9 +1,12 @@
+import logging
+
 from django.db import transaction
-from django.db.models import F
 
 from budget.models import Transaction
 from budget.importer.persist.accounts import resolve_account
 from budget.importer.persist.categories import resolve_category
+
+logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------
@@ -31,6 +34,13 @@ def upsert_transaction(tx: dict):
             seq=tx["seq"],
             defaults={}
         )
+
+        logger.debug(
+            "Transaction upsert prepared id=%s created=%s",
+            obj.pk,
+            created,
+        )
+
         return obj, created
 
 
