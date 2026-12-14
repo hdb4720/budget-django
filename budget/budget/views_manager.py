@@ -4,6 +4,7 @@ from urllib.parse import urlencode
 
 from django.contrib import admin, messages
 from django.contrib.auth.views import redirect_to_login
+from django.core.exceptions import ValidationError
 from django.http import (
     Http404,
     HttpResponse,
@@ -35,6 +36,11 @@ from budget.budget.services.manager_requests import (
     get_filtering,
     get_manager_configuration,
     get_saved_manager_defaults,
+)
+from budget.budget.services.budget_transfer import (
+    delete_budget_with_transfer,
+    get_budget_transfer,
+    save_budget_with_transfer,
 )
 
 
@@ -77,6 +83,20 @@ class BudgetManagerView(View):
             return response
 
         return login_response
+
+    def _transfer_context(self, budget_id):
+        try:
+            budget_id = int(budget_id)
+        except (TypeError, ValueError):
+            budget_id = 0
+
+        return {
+            "budget_transfer": (
+                get_budget_transfer(budget_id)
+                if budget_id > 0
+                else None
+            ),
+        }
 
     def get(self, request):
         manager_requests = get_manager_requests(request)
@@ -245,6 +265,13 @@ class BudgetManagerView(View):
             "importer_url": importer_url,
         }
 
+        if respond_to == "selection":
+            context.update(
+                self._transfer_context(
+                    context["budget_form"].instance.pk
+                )
+            )
+
         if respond_to == "settings":
             configuration = get_manager_configuration(request)
 
@@ -334,12 +361,28 @@ class BudgetManagerView(View):
                 Budget,
                 id=manager_budget_id,
             )
-            deleted_budget_id = budget.id
-            budget.delete()
-            messages.success(
-                request,
-                f"Budget {deleted_budget_id} deleted successfully.",
-            )
+
+            try:
+                deleted_ids = delete_budget_with_transfer(budget.pk)
+            except ValidationError as error:
+                messages.error(
+                    request,
+                    " ".join(error.messages),
+                )
+                return self._redirect_to_manager(request)
+
+            if len(deleted_ids) == 2:
+                message = (
+                    f"Transfer deleted successfully. "
+                    f"Budgets {deleted_ids[0]} and {deleted_ids[1]} "
+                    f"were deleted together."
+                )
+            else:
+                message = (
+                    f"Budget {deleted_ids[0]} deleted successfully."
+                )
+
+            messages.success(request, message)
             return self._redirect_to_manager(request)
 
         if action == "create":
@@ -430,7 +473,22 @@ class BudgetManagerView(View):
                 context,
             )
 
-        saved_budget = budget_form.save()
+        try:
+            saved_budget, saved_transfer = save_budget_with_transfer(
+                budget_form.save(commit=False)
+            )
+        except ValidationError as error:
+            budget_form.add_error(
+                None,
+                " ".join(error.messages),
+            )
+
+            return render(
+                request,
+                "budget/manager/_selection_modal.html",
+                self._selection_context(request, budget_form),
+            )
+
         if (
             is_backdated
             and date_needs_warning
@@ -441,13 +499,20 @@ class BudgetManagerView(View):
 
         operation = "created" if action == "create" else "updated"
 
-        messages.success(
-            request,
-            f"Budget {saved_budget.id} {operation} successfully. "
-            f"Due date: {saved_budget.due_date:%m/%d/%Y}."
-            if saved_budget.due_date
-            else f"Budget {saved_budget.id} {operation} successfully.",
-        )
+        if saved_transfer is not None:
+            message = (
+                f"Transfer {saved_transfer.pk} {operation} successfully. "
+                f"Budgets {saved_transfer.withdrawal_id} and "
+                f"{saved_transfer.deposit_id}. "
+                f"Due date: {saved_budget.due_date:%m/%d/%Y}."
+            )
+        else:
+            message = (
+                f"Budget {saved_budget.pk} {operation} successfully. "
+                f"Due date: {saved_budget.due_date:%m/%d/%Y}."
+            )
+
+        messages.success(request, message)
 
         print("=" * 50)
         print(
@@ -531,6 +596,9 @@ class BudgetManagerView(View):
             **manager_context,
             **modal_context,
             "budget_form": budget_form,
+            **self._transfer_context(
+                request.POST.get("manager_budget_id")
+            ),
         }
 
     def _configuration_filtering(self, form):

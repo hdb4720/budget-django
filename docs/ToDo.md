@@ -1,16 +1,25 @@
 ## Next
 ## Next
-1. Finish IMP-001 iteration checkpoint.
-2. Resume BUD-003 — Budget account transfers.
+
+## Roadmap
+### BUD-007 - A dedicated Add Budget button
+- It should open a blank form with sensible defaults, without requiring an existing row. “Create from this budget” can remain useful for copying.
+
+### CAT-001 - Transfer Categories available before their first transaction
+- This is especially important for budgeting transfers to an account whose bracketed category has never been imported.
+- For account categories, Budget can generate the exact name: [Account.name]
+- Reuse an existing exact category path; never create a duplicate.
+- Verify that the importer reuses the planned category when its
+  first Quicken transaction arrives.
+
+### CAT-002 - Add new Category before receipt of first transaction
+- This is especially important for budgeting a new category anticipated in the future
+- For income or expense categories should allow designation under an existing category path: Allow selection of existing Living:Auto when creating Living:Auto:Repairs
+- Reuse an existing exact category path; never create a duplicate.
+- Verify that the importer reuses the planned category when its
+  first Quicken transaction arrives.
 
 ## Backlog
-### BUD-003 - Budget account transfers
-
-- If an Account is chosen as Category on a Budget row
-    - Generate two Budget rows that schedules a dated transfer with a source account, destination account, and amount.
-    - Include the withdrawal and deposit in each account’s funding projection.
-    - Select two existing budget rows and link them as one transfer, preserving their IDs and transaction-allocation behavior.
-
 ### BUD-005 - Autogenerate Next Period
 - Provide a means to roll current budget to the following period
 
@@ -173,3 +182,11 @@ Known limitations:
         - Provide a collapse option
     - Radio buttons and Dropdowns on left side margin
         - Could also look at top row margin below Options menu
+
+### BUD-003 - Budget account transfers
+
+- If an Account is chosen as Category on a Budget row
+    - Generate two Budget rows that schedules a dated transfer with a source account, destination account, and amount.
+    - Include the withdrawal and deposit in each account’s funding projection.
+    - Select two existing budget rows and link them as one transfer, preserving their IDs and transaction-allocation behavior.
+- Create/Update/Delete, existing-pair linking, backdating, and read-only Budget Admin.

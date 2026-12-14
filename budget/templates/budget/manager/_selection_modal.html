@@ -18,61 +18,75 @@
 
     </div>
 
-    <button 
-      type="button" 
-      class="btn-close" 
-      data-bs-dismiss="modal" 
+    <button
+      type="button"
+      class="btn-close"
+      data-bs-dismiss="modal"
       aria-label="Close">
     </button>
 
   </div>
 
-  <form 
-    id="budget-selection-form" 
-    hx-post="{% url 'budget-manager' %}" 
+  <form
+    id="budget-selection-form"
+    hx-post="{% url 'budget-manager' %}"
     hx-target="#detail-modal-content"
     hx-swap="innerHTML"
   >
 
     {% csrf_token %}
 
-    <input 
-      type="hidden" 
-      name="manager_budget_id" 
+    <input
+      type="hidden"
+      name="manager_budget_id"
       value="{{ manager_selection.budget_id }}"
     >
 
-    <input 
-      type="hidden" 
-      name="manager_period_id" 
+    <input
+      type="hidden"
+      name="manager_period_id"
       value="{{ manager_row.period_id }}"
     >
 
-    <input 
-      type="hidden" 
-      name="manager_category_id" 
+    <input
+      type="hidden"
+      name="manager_category_id"
       value="{{ manager_row.category_id }}"
     >
 
-    <input 
-      type="hidden" 
-      name="scheme" 
+    <input
+      type="hidden"
+      name="scheme"
       value="{{ scheme.id }}"
     >
 
-    <input 
-      type="hidden" 
-      name="period" 
+    <input
+      type="hidden"
+      name="period"
       value="{{ period.id }}"
     >
 
-    <input 
-      type="hidden" 
-      name="selected_date" 
+    <input
+      type="hidden"
+      name="selected_date"
       value="{{ selected_date|date:'Y-m-d' }}"
     >
 
     <div class="modal-body">
+
+      {% if budget_transfer %}
+
+        <div class="alert alert-info" role="alert">
+          <strong>Linked transfer {{ budget_transfer.pk }}</strong><br>
+          From {{ budget_transfer.withdrawal.account }}
+          to {{ budget_transfer.deposit.account }}.<br>
+          Budgets {{ budget_transfer.withdrawal_id }}
+          and {{ budget_transfer.deposit_id }}.
+          Update changes both sides. Delete removes both sides.
+          Create makes a separate budget or transfer.
+        </div>
+
+      {% endif %}
 
       {% if backdate_warning %}
 
@@ -81,24 +95,24 @@
           is before today. Do you want to save this budget?
         </div>
 
-        <input 
-          type="hidden" 
-          name="confirmed_backdate" 
+        <input
+          type="hidden"
+          name="confirmed_backdate"
           value="{{ backdate_due_date|date:'Y-m-d' }}"
         >
 
         <div class="form-check mb-3">
 
-          <input 
-            type="checkbox" 
-            class="form-check-input" 
-            id="suppress-backdate-warning" 
+          <input
+            type="checkbox"
+            class="form-check-input"
+            id="suppress-backdate-warning"
             name="suppress_backdate_warning"
             value="yes"
           >
 
-          <label 
-            class="form-check-label" 
+          <label
+            class="form-check-label"
             for="suppress-backdate-warning"
           >
             Don’t warn again while using this period and scheme.
@@ -125,8 +139,8 @@
 
       <div class="row mb-2">
 
-        <label 
-          for="{{ budget_form.category.id_for_label }}" 
+        <label
+          for="{{ budget_form.category.id_for_label }}"
           class="col-sm-2 col-form-label"
         >
           Category
@@ -141,8 +155,8 @@
 
       <div class="row mb-2">
 
-        <label 
-          for="{{ budget_form.type.id_for_label }}" 
+        <label
+          for="{{ budget_form.type.id_for_label }}"
           class="col-sm-2 col-form-label"
         >
           Type
@@ -157,8 +171,8 @@
 
       <div class="row mb-2">
 
-        <label 
-          for="{{ budget_form.due_date.id_for_label }}" 
+        <label
+          for="{{ budget_form.due_date.id_for_label }}"
           class="col-sm-2 col-form-label"
         >
           Due Date
@@ -167,14 +181,14 @@
         <div class="col-sm-9">
           {{ budget_form.due_date }}
           {{ budget_form.due_date.errors }}
-        </div>  
+        </div>
 
       </div>
 
       <div class="row mb-2">
 
-        <label 
-          for="{{ budget_form.amount.id_for_label }}" 
+        <label
+          for="{{ budget_form.amount.id_for_label }}"
           class="col-sm-2 col-form-label"
         >
           Amount
@@ -189,17 +203,17 @@
 
       <div class="row mb-2">
 
-        <label 
+        <label
           class="col-sm-2 col-form-label"
         >
           Actual
         </label>
 
         <div class="col-sm-9">
-          <input 
-            type="text" 
-            class="form-control" 
-            value="{{ manager_selection.actual|floatformat:'2g' }}" 
+          <input
+            type="text"
+            class="form-control"
+            value="{{ manager_selection.actual|floatformat:'2g' }}"
             readonly
             tabindex="-1"
           >
@@ -210,7 +224,7 @@
 
       <div class="row mb-2">
 
-        <label 
+        <label
           class="col-sm-2 col-form-label"
         >
           Difference
@@ -218,9 +232,9 @@
 
         <div class="col-sm-9">
 
-          <input 
-            type="text" 
-            class="form-control" 
+          <input
+            type="text"
+            class="form-control"
             value="{{ manager_selection.difference|floatformat:'2g' }}"
             readonly
             tabindex="-1"
@@ -232,8 +246,8 @@
 
       <div class="row mb-2">
 
-        <label 
-          for="{{ budget_form.account.id_for_label }}" 
+        <label
+          for="{{ budget_form.account.id_for_label }}"
           class="col-sm-2 col-form-label"
         >
           Account
@@ -248,8 +262,8 @@
 
       <div class="row mb-2">
 
-        <label 
-          for="{{ budget_form.notes.id_for_label }}" 
+        <label
+          for="{{ budget_form.notes.id_for_label }}"
           class="col-sm-2 col-form-label"
         >
           Notes
@@ -267,17 +281,17 @@
     <div class="modal-footer">
       {% if backdate_warning %}
 
-        <button 
-          type="submit" 
-          class="btn btn-warning" 
+        <button
+          type="submit"
+          class="btn btn-warning"
           name="action" value="{{ backdate_action }}"
         >
           Save Anyway
         </button>
 
-        <button 
-          type="button" 
-          class="btn btn-secondary" 
+        <button
+          type="button"
+          class="btn btn-secondary"
           data-bs-dismiss="modal"
         >
           Discard Changes
@@ -288,41 +302,49 @@
         {% if manager_selection.budget_id %}
 
           <!-- First submit button: default action for Enter -->
-          <button 
-            type="submit" 
-            class="btn btn-primary order-1" 
-            name="action" 
+          <button
+            type="submit"
+            class="btn btn-primary order-1"
+            name="action"
             value="update"
           >
-            Update This Budget
+            {% if budget_transfer %}
+              Update Transfer
+            {% else %}
+              Update This Budget
+            {% endif %}
           </button>
 
           <!-- Displayed on the left, despite appearing second in HTML -->
-          <button 
-            type="submit" 
-            class="btn btn-danger me-auto order-0" 
-            name="action" 
-            value="delete" 
+          <button
+            type="submit"
+            class="btn btn-danger me-auto order-0"
+            name="action"
+            value="delete"
             formnovalidate
-            onclick="return window.confirm('Delete Budget {{ manager_selection.budget_id }}? This cannot be undone.');"
+            onclick="return window.confirm('{% if budget_transfer %}Delete BOTH transfer budgets {{ budget_transfer.withdrawal_id }} and {{ budget_transfer.deposit_id }}?{% else %}Delete Budget {{ manager_selection.budget_id }}?{% endif %} This cannot be undone.');"
           >
-            Delete Budget
+            {% if budget_transfer %}
+              Delete Transfer
+            {% else %}
+              Delete Budget
+            {% endif %}
           </button>
 
         {% endif %}
 
-        <button 
-          type="submit" 
-          class="btn btn-success order-2" 
-          name="action" 
+        <button
+          type="submit"
+          class="btn btn-success order-2"
+          name="action"
           value="create"
         >
           Create Budget
         </button>
 
-        <button 
-          type="button" 
-          class="btn btn-secondary order-3" 
+        <button
+          type="button"
+          class="btn btn-secondary order-3"
           data-bs-dismiss="modal"
         >
           Cancel
@@ -334,4 +356,3 @@
   </form>
 
 </div>
-

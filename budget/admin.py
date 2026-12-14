@@ -55,6 +55,15 @@ class TransactionAdmin(admin.ModelAdmin):
 # -----------------------------
 @admin.register(Budget)
 class BudgetAdmin(admin.ModelAdmin):
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
     list_display = ("due_date", "category", "amount", "account", "type")
     list_filter = ("due_date", "category", "account", "type")
     search_fields = ("category__name", "notes", "type")
@@ -101,4 +110,3 @@ class PeriodSchemeAdmin(admin.ModelAdmin):
         super().save_model(request, obj, form, change)
         if not change:
             create_periods_for_scheme(obj)
-
