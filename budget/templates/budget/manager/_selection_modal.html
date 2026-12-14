@@ -1,9 +1,6 @@
 <div>
-
   <div class="modal-header">
-
     <div>
-
       <h5 class="modal-title" id="detailModalLabel">
         {% if manager_selection.budget_id %}
           Budget {{ manager_selection.budget_id }}
@@ -11,71 +8,61 @@
           Add Budget
         {% endif %}
       </h5>
-
       <div class="text-muted small">
         {{ manager_selection.category }}
       </div>
-
     </div>
 
     <button
       type="button"
       class="btn-close"
       data-bs-dismiss="modal"
-      aria-label="Close">
+      aria-label="Close"
+    >
     </button>
-
   </div>
-
   <form
     id="budget-selection-form"
     hx-post="{% url 'budget-manager' %}"
     hx-target="#detail-modal-content"
     hx-swap="innerHTML"
   >
-
     {% csrf_token %}
-
+    {% if is_new_budget %}
+      <input type="hidden" name="budget_entry" value="new">
+    {% endif %}
     <input
       type="hidden"
       name="manager_budget_id"
       value="{{ manager_selection.budget_id }}"
     >
-
     <input
       type="hidden"
       name="manager_period_id"
       value="{{ manager_row.period_id }}"
     >
-
     <input
       type="hidden"
       name="manager_category_id"
       value="{{ manager_row.category_id }}"
     >
-
     <input
       type="hidden"
       name="scheme"
       value="{{ scheme.id }}"
     >
-
     <input
       type="hidden"
       name="period"
       value="{{ period.id }}"
     >
-
     <input
       type="hidden"
       name="selected_date"
       value="{{ selected_date|date:'Y-m-d' }}"
     >
-
     <div class="modal-body">
-
       {% if budget_transfer %}
-
         <div class="alert alert-info" role="alert">
           <strong>Linked transfer {{ budget_transfer.pk }}</strong><br>
           From {{ budget_transfer.withdrawal.account }}
@@ -85,24 +72,18 @@
           Update changes both sides. Delete removes both sides.
           Create makes a separate budget or transfer.
         </div>
-
       {% endif %}
-
       {% if backdate_warning %}
-
         <div class="alert alert-warning" role="alert">
           The due date, {{ backdate_due_date|date:"F j, Y" }},
           is before today. Do you want to save this budget?
         </div>
-
         <input
           type="hidden"
           name="confirmed_backdate"
           value="{{ backdate_due_date|date:'Y-m-d' }}"
         >
-
         <div class="form-check mb-3">
-
           <input
             type="checkbox"
             class="form-check-input"
@@ -110,105 +91,78 @@
             name="suppress_backdate_warning"
             value="yes"
           >
-
           <label
             class="form-check-label"
             for="suppress-backdate-warning"
           >
             Don’t warn again while using this period and scheme.
           </label>
-
         </div>
       {% endif %}
-
       {% if budget_form.errors %}
-
         <div class="alert alert-danger" role="alert">
           Budget was not saved. Correct the errors below.
         </div>
-
       {% endif %}
-
       {% if budget_form.non_field_errors %}
-
         <div class="alert alert-danger">
           {{ budget_form.non_field_errors }}
         </div>
-
       {% endif %}
-
       <div class="row mb-2">
-
         <label
           for="{{ budget_form.category.id_for_label }}"
           class="col-sm-2 col-form-label"
         >
           Category
         </label>
-
         <div class="col-sm-9">
           {{ budget_form.category }}
           {{ budget_form.category.errors }}
         </div>
-
       </div>
-
       <div class="row mb-2">
-
         <label
           for="{{ budget_form.type.id_for_label }}"
           class="col-sm-2 col-form-label"
         >
           Type
         </label>
-
         <div class="col-sm-9">
           {{ budget_form.type }}
           {{ budget_form.type.errors }}
         </div>
-
       </div>
-
       <div class="row mb-2">
-
         <label
           for="{{ budget_form.due_date.id_for_label }}"
           class="col-sm-2 col-form-label"
         >
           Due Date
         </label>
-
         <div class="col-sm-9">
           {{ budget_form.due_date }}
           {{ budget_form.due_date.errors }}
         </div>
-
       </div>
-
       <div class="row mb-2">
-
         <label
           for="{{ budget_form.amount.id_for_label }}"
           class="col-sm-2 col-form-label"
         >
           Amount
         </label>
-
         <div class="col-sm-9">
           {{ budget_form.amount }}
           {{ budget_form.amount.errors }}
         </div>
-
       </div>
-
       <div class="row mb-2">
-
         <label
           class="col-sm-2 col-form-label"
-        >
+       >
           Actual
         </label>
-
         <div class="col-sm-9">
           <input
             type="text"
@@ -217,21 +171,15 @@
             readonly
             tabindex="-1"
           >
-
         </div>
-
       </div>
-
       <div class="row mb-2">
-
         <label
           class="col-sm-2 col-form-label"
         >
           Difference
         </label>
-
         <div class="col-sm-9">
-
           <input
             type="text"
             class="form-control"
@@ -239,48 +187,35 @@
             readonly
             tabindex="-1"
           >
-
         </div>
-
       </div>
-
       <div class="row mb-2">
-
         <label
           for="{{ budget_form.account.id_for_label }}"
           class="col-sm-2 col-form-label"
         >
           Account
         </label>
-
         <div class="col-sm-9">
           {{ budget_form.account }}
           {{ budget_form.account.errors }}
         </div>
-
       </div>
-
       <div class="row mb-2">
-
         <label
           for="{{ budget_form.notes.id_for_label }}"
           class="col-sm-2 col-form-label"
         >
           Notes
         </label>
-
         <div class="col-sm-9">
           {{ budget_form.notes }}
           {{ budget_form.notes.errors }}
         </div>
-
       </div>
-
     </div>
-
     <div class="modal-footer">
       {% if backdate_warning %}
-
         <button
           type="submit"
           class="btn btn-warning"
@@ -288,7 +223,6 @@
         >
           Save Anyway
         </button>
-
         <button
           type="button"
           class="btn btn-secondary"
@@ -296,11 +230,8 @@
         >
           Discard Changes
         </button>
-
       {% else %}
-
         {% if manager_selection.budget_id %}
-
           <!-- First submit button: default action for Enter -->
           <button
             type="submit"
@@ -314,7 +245,6 @@
               Update This Budget
             {% endif %}
           </button>
-
           <!-- Displayed on the left, despite appearing second in HTML -->
           <button
             type="submit"
@@ -330,9 +260,7 @@
               Delete Budget
             {% endif %}
           </button>
-
         {% endif %}
-
         <button
           type="submit"
           class="btn btn-success order-2"
@@ -341,7 +269,6 @@
         >
           Create Budget
         </button>
-
         <button
           type="button"
           class="btn btn-secondary order-3"
@@ -349,10 +276,7 @@
         >
           Cancel
         </button>
-
       {% endif %}
     </div>
-
   </form>
-
 </div>

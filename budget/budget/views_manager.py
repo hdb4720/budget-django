@@ -109,6 +109,13 @@ class BudgetManagerView(View):
             selector["period"].id,
         )
 
+        if respond_to == "new_budget":
+            return render(
+                request,
+                "budget/manager/_selection_modal.html",
+                self._new_budget_context(selector),
+            )
+
         transaction_filters = None
         if (
             manager_requests["manager_view"] == "transactions"
@@ -351,6 +358,19 @@ class BudgetManagerView(View):
             raise Http404("Invalid budget identifier.")
 
         action = request.POST.get("action")
+
+        if (
+            request.POST.get("budget_entry") == "new"
+            and (
+                action != "create"
+                or manager_budget_id != 0
+            )
+        ):
+            return HttpResponse(
+                "The Add Budget form only supports creating a new budget.",
+                status=400,
+            )
+
         if action == "delete":
             if manager_budget_id == 0:
                 return HttpResponse(
@@ -565,12 +585,51 @@ class BudgetManagerView(View):
 
         return selection
 
+    def _new_budget_context(self, selector, budget_form=None):
+        period = selector["period"]
+        today = timezone.localdate()
+
+        default_date = (
+            today
+            if period.start_date <= today <= period.end_date
+            else period.start_date
+        )
+
+        if budget_form is None:
+            budget_form = BudgetForm(initial={
+                "type": Budget.BudgetType.PLANNED,
+                "due_date": default_date,
+            })
+
+        return {
+            **selector,
+            "is_new_budget": True,
+            "budget_form": budget_form,
+            "budget_transfer": None,
+            "manager_selection": {
+                "budget_id": 0,
+                "category": "",
+                "actual": 0,
+                "difference": 0,
+            },
+            "manager_row": {
+                "period_id": period.pk,
+                "category_id": "",
+            },
+        }
+
     def _selection_context(self, request, budget_form):
         selector = get_period_selector({
             "selected_scheme": request.POST.get("scheme"),
             "selected_period": request.POST.get("period"),
             "selected_date": parse_date(request.POST.get("selected_date", "")),
         })
+
+        if request.POST.get("budget_entry") == "new":
+            return self._new_budget_context(
+                selector,
+                budget_form,
+            )
 
         manager_context = get_manager_context(
             selector,

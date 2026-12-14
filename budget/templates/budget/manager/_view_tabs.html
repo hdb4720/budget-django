@@ -1,16 +1,31 @@
 <div class="mb-3">
   <div class="btn-group" role="group" aria-label="Manager view">
-    <button 
+    {% if manager_view == "budgets" %}
+      <button
+        type="button"
+        class="btn btn-success ms-2"
+        hx-get="{% url 'budget-manager' %}"
+        hx-target="#detail-modal-content"
+        hx-swap="innerHTML"
+        hx-include="#selector-scheme, #selector-period, #selector-selected-date"
+        hx-vals='{"respond_to": "new_budget"}'
+        data-bs-toggle="modal"
+        data-bs-target="#detailModal"
+      >
+        +
+      </button>
+    {% endif %}
+    <button
       type="button"
       class="btn {% if manager_view == 'budgets' %}btn-primary{% else %}btn-outline-primary{% endif %}"
-      hx-get="{% url 'budget-manager' %}" 
-      hx-target="#manager-display" 
-      hx-swap="outerHTML" 
+      hx-get="{% url 'budget-manager' %}"
+      hx-target="#manager-display"
+      hx-swap="outerHTML"
       hx-include="
         #selector-scheme,
         #selector-period,
         #selector-selected-date
-      " 
+      "
       hx-vals='{
         "respond_to": "display",
         "manager_view": "budgets"
@@ -18,18 +33,17 @@
     >
       Budget Manager
     </button>
-
-    <button 
+    <button
       type="button"
       class="btn {% if manager_view == 'balance' %}btn-primary{% else %}btn-outline-primary{% endif %}"
-      hx-get="{% url 'budget-manager' %}" 
-      hx-target="#manager-display" 
-      hx-swap="outerHTML" 
+      hx-get="{% url 'budget-manager' %}"
+      hx-target="#manager-display"
+      hx-swap="outerHTML"
       hx-include="
         #selector-scheme,
         #selector-period,
         #selector-selected-date
-      " 
+      "
       hx-vals='{
         "respond_to": "display",
         "manager_view": "balance"
@@ -37,18 +51,17 @@
     >
       Account Balance
     </button>
-
-    <button 
+    <button
       type="button"
       class="btn {% if manager_view == 'transactions' %}btn-primary{% else %}btn-outline-primary{% endif %}"
-      hx-get="{% url 'budget-manager' %}" 
-      hx-target="#manager-display" 
-      hx-swap="outerHTML" 
+      hx-get="{% url 'budget-manager' %}"
+      hx-target="#manager-display"
+      hx-swap="outerHTML"
       hx-include="
-        #selector-scheme, 
-        #selector-period, 
+        #selector-scheme,
+        #selector-period,
         #selector-selected-date
-      " 
+      "
       hx-vals='{
         "respond_to": "display",
         "manager_view": "transactions",
@@ -57,24 +70,22 @@
     >
       Transactions
     </button>
-
-    <button 
-      type="button" 
-      class="btn btn-outline-secondary ms-2" 
+    <button
+      type="button"
+      class="btn btn-outline-secondary ms-2"
       hx-get="{% url 'budget-manager' %}"
-      hx-target="#detail-modal-content" 
+      hx-target="#detail-modal-content"
       hx-swap="innerHTML"
-      hx-include="#selector-scheme, #selector-period, #selector-selected-date" 
+      hx-include="#selector-scheme, #selector-period, #selector-selected-date"
       hx-vals='{"respond_to": "settings"}'
-      data-bs-toggle="modal" 
+      data-bs-toggle="modal"
       data-bs-target="#detailModal"
     >
       Configuration
     </button>
-    
-    <a 
-      class="btn btn-outline-secondary ms-2" 
-      href="{{ importer_url }}" 
+    <a
+      class="btn btn-outline-secondary ms-2"
+      href="{{ importer_url }}"
       hx-boost="false"
       >
       Run Importer

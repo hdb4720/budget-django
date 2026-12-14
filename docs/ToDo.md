@@ -1,10 +1,7 @@
 ## Next
-## Next
+1. BUD-007 - A dedicated Add Budget button
 
 ## Roadmap
-### BUD-007 - A dedicated Add Budget button
-- It should open a blank form with sensible defaults, without requiring an existing row. “Create from this budget” can remain useful for copying.
-
 ### CAT-001 - Transfer Categories available before their first transaction
 - This is especially important for budgeting transfers to an account whose bracketed category has never been imported.
 - For account categories, Budget can generate the exact name: [Account.name]
@@ -20,6 +17,9 @@
   first Quicken transaction arrives.
 
 ## Backlog
+### BUD-007 - A dedicated Add Budget button
+- It should open a blank form with sensible defaults, without requiring an existing row. “Create from this budget” can remain useful for copying.
+
 ### BUD-005 - Autogenerate Next Period
 - Provide a means to roll current budget to the following period
 
